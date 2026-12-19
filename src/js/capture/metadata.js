@@ -158,7 +158,7 @@ export function readPaper(page, known = {}) {
   // is enough to save the paper: only the check's own title and text have to go.
   const tab = cleanText(page.title);
   const onlySiteName = /^[\w-]+(\.[\w-]+)+$/.test(tab) && new URL(page.url).hostname.endsWith(tab.toLowerCase());
-  const botCheck = !hasCitation && !known.title && (BOT_CHECK.test(tab) || onlySiteName);
+  const botCheck = !hasCitation && !known.title && (BOT_CHECK.test(tab) || BOT_CHECK.test(title) || onlySiteName);
   if (botCheck) { delete item.title; delete item.abstract; }
   return {
     item,

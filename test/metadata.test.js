@@ -77,5 +77,6 @@ test("a DOI linked from a page counts only when it's the only one and the titles
 
 test("an error page is not a paper", () => {
   for (const title of ["404 Not Found", "Page not found", "403 Forbidden"]) assert.ok(read("https://x.org/1", {}, `<title>${title}</title>`).blockReason, title);
+  assert.ok(readPaper(parseHtml("<h1>404 Not Found</h1>", "https://x.org/1")).blockReason);
   assert.equal(read("https://x.org/1", { citation_title: "Not Found: A Study", citation_author: "A B" }, "<title>Not Found: A Study</title>").blockReason, "");
 });
