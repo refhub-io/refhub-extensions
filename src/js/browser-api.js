@@ -40,10 +40,6 @@ export const browserApi = {
   },
   tabs: {
     query: wrapMaybePromise(browserLike.tabs, "query"),
-    create: wrapMaybePromise(browserLike.tabs, "create"),
-  },
-  cookies: {
-    getAll: wrapMaybePromise(browserLike.cookies, "getAll"),
   },
   scripting: {
     executeScript: wrapMaybePromise(browserLike.scripting, "executeScript"),
@@ -53,7 +49,7 @@ export const browserApi = {
 export async function sendRuntimeMessage(message) {
   const response = await browserApi.runtime.sendMessage(message);
   if (response?.__error) {
-    throw new Error(response.__error);
+    throw Object.assign(new Error(response.__error), { code: response.__code });
   }
   return response;
 }

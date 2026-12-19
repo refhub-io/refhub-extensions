@@ -78,7 +78,7 @@ function createBaseManifest() {
     manifest_version: 3,
     name: "refhub",
     version: version,
-    description: "capture and save to your refhub vault.",
+    description: "save the paper you're reading, and its pdf, to a refhub vault.",
     action: {
       default_title: "refhub",
       default_popup: "popup.html",
@@ -100,14 +100,11 @@ function createBaseManifest() {
       type: "module",
     },
     options_page: "options.html",
-    permissions: ["activeTab", "storage", "scripting", "cookies"],
+    permissions: ["activeTab", "storage", "scripting"],
     host_permissions: buildHostPermissions(),
-    web_accessible_resources: [
-      {
-        resources: ["build-info.json"],
-        matches: ["<all_urls>"],
-      },
-    ],
+    commands: {
+      _execute_action: { suggested_key: { default: "Alt+Shift+R" } },
+    },
   };
 }
 
@@ -127,14 +124,16 @@ function createFirefoxManifest() {
         id: "refhub@refhub.io",
         strict_min_version: "140.0",
         data_collection_permissions: {
-          required: ["none"],
+          // The paper's details go to refhub on save, with the reader's API key.
+          required: ["websiteContent", "authenticationInfo"],
           optional: [],
         },
       },
       gecko_android: {
         strict_min_version: "142.0",
         data_collection_permissions: {
-          required: ["none"],
+          // The paper's details go to refhub on save, with the reader's API key.
+          required: ["websiteContent", "authenticationInfo"],
           optional: [],
         },
       },
@@ -142,6 +141,8 @@ function createFirefoxManifest() {
   };
 }
 
+// Every site: papers and their PDFs live on thousands of publishers' hosts, and a PDF often sits on
+// a different one than its article. Nothing runs until the reader opens the popup.
 function buildHostPermissions() {
   return ["https://*/*", "http://*/*"];
 }

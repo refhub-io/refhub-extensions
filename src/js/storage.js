@@ -1,6 +1,7 @@
 import { browserApi } from "./browser-api.js";
 import { BUILD_DEFAULTS } from "./config-defaults.js";
 
+// The name dates from the prototype; changing it would sign everyone out.
 const STORAGE_KEY = "refhubPrototypeConfig";
 
 export const DEFAULT_CONFIG = {
@@ -8,6 +9,7 @@ export const DEFAULT_CONFIG = {
   appBaseUrl: BUILD_DEFAULTS.appBaseUrl || "",
   apiKey: "",
   lastVaultId: "",
+  savePdf: true,
 };
 
 export async function loadConfig() {
@@ -18,11 +20,9 @@ export async function loadConfig() {
   };
 }
 
-export async function saveConfig(nextConfig) {
-  const config = {
-    ...DEFAULT_CONFIG,
-    ...nextConfig,
-  };
+/** Stores the given settings on top of the current ones: saving a key keeps the last vault, and the other way round. */
+export async function saveConfig(changes) {
+  const config = { ...(await loadConfig()), ...changes };
 
   if (!BUILD_DEFAULTS.allowCustomUrls) {
     config.apiBaseUrl = DEFAULT_CONFIG.apiBaseUrl;

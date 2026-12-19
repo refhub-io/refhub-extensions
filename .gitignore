@@ -1,3 +1,4 @@
 dist/
-publishers/
+/publishers/
 .codex
+refhub-*.zip

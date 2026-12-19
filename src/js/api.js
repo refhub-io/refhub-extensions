@@ -1,0 +1,48 @@
+// The refhub API, as the extension uses it: one key, a handful of routes.
+export class ApiError extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export function createApi(config) {
+  const request = async (method, path, body) => {
+    let response;
+    try {
+      response = await fetch(`${config.apiBaseUrl}/api/v1${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${config.apiKey}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch {
+      throw new ApiError(0, "offline", "Could not reach refhub. Check your connection and try again.");
+    }
+    const data = await response.json().catch(() => ({}));
+    if (response.ok) return data;
+    const message = data?.error?.message || "";
+    if (response.status === 401) throw new ApiError(401, "key_rejected", "Your api key was rejected. Check it in settings.");
+    if (response.status === 403) throw new ApiError(403, "key_forbidden", `This api key isn't allowed to do that. ${message}`.trim());
+    if (response.status === 429) throw new ApiError(429, "rate_limited", "Too many requests. Wait a minute and try again.");
+    throw new ApiError(response.status, data?.error?.code || "", message || `Something went wrong at refhub (${response.status}). Try again later.`);
+  };
+
+  const item = (vaultId, itemId = "") => `/vaults/${encodeURIComponent(vaultId)}/items${itemId && `/${encodeURIComponent(itemId)}`}`;
+  return {
+    listVaults: async () => (await request("GET", "/vaults")).data || [],
+    driveStatus: async () => (await request("GET", "/extension/google-drive-status")).data || { linked: false },
+    lookupDoi: async (doi) => (await request("POST", "/semantic-scholar/doi-metadata", { doi })).data || null,
+    addItem: async (vaultId, paper) => (await request("POST", item(vaultId), { items: [paper] })).data?.[0],
+    /** The copy of this paper the vault already has, by DOI, or null. */
+    async findDuplicate(vaultId, paper) {
+      if (!paper.doi) return null;
+      // The check compares DOIs exactly, and older entries may keep the publisher's capitals.
+      const spellings = [...new Set([paper.doi, paper.doi.toUpperCase(), paper.doi.replace(/^10\.48550\/arxiv/, "10.48550/arXiv")])];
+      const { data } = await request("POST", `${item(vaultId)}/import-preview`, { items: spellings.map((doi) => ({ title: paper.title, doi })) });
+      return data?.would_update?.[0]?.existing || null;
+    },
+    startPdf: async (vaultId, itemId) => (await request("POST", `${item(vaultId, itemId)}/pdf/session`)).data,
+    finishPdf: async (vaultId, itemId, body) => request("POST", `${item(vaultId, itemId)}/pdf/complete`, body),
+  };
+}

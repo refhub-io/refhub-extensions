@@ -1,84 +1,34 @@
-# RefHub Browser Extension — Install & Release Notes
+# releasing
 
-## Current status
+1. bump `version` in `package.json`, run `npm install --package-lock-only`, and add the changelog entry.
+2. `npm test && npm run package` writes `refhub-chrome-X.Y.Z.zip` and `refhub-firefox-X.Y.Z.zip`. they aren't committed.
+3. tag `vX.Y.Z` and attach both zips to the GitHub release.
+4. upload to the [chrome web store](https://chrome.google.com/webstore/devconsole) and [mozilla add-ons](https://addons.mozilla.org/developers/).
 
-The RefHub browser extension has been submitted to both the Chrome Web Store and Mozilla Add-ons (AMO) for review. Both builds are ready for early testing.
+## 3.0.0 in the stores
 
----
+- **permissions:** `cookies` is gone and nothing was added, so nobody is asked to approve anything.
+- **firefox data collection:** the manifest now declares `websiteContent` (the paper's details) and `authenticationInfo` (the refhub api key). it said `none` before, which wasn't accurate.
+- **chrome privacy tab:** make the same two declarations. justification for host access: papers and their pdfs are on thousands of publishers' sites; the extension reads a page only when the reader opens the popup on it.
+- **single purpose:** save the paper you're reading, and its pdf, to a refhub vault.
+- **images:** replace the old icon and screenshots with the ones in [`assets/`](../assets/README.md), which also has captions.
 
-## Install RefHub Extension
+## store text
 
-### Best path: Browser stores (recommended)
+**short:** save the paper you're reading, and its pdf, to a refhub vault.
 
-Once review completes, install directly from your browser:
+**long:**
 
-- **Chrome / Chromium**: [Chrome Web Store](https://chromewebstore.google.com) *(review pending)*
-- **Firefox**: [Mozilla Add-ons (AMO)](https://addons.mozilla.org) *(review pending)*
+open refhub on a paper's page or pdf and save it to one of your vaults, with its authors, year, venue, pages, doi and abstract filled in.
 
-### Interim path: Developer preview (while stores approve)
+- works on arxiv, acm, ieee, wiley, springer, nature, sciencedirect, plos, acl, openreview and any site with citation metadata
+- saves the pdf to your own google drive, with the access your browser already has
+- tells you when a vault already has the paper
+- reads a page only when you open the popup. no cookies, no tracking
 
-You can load the extension locally for testing. Follow the instructions below for your browser.
+you need a free refhub account and an api key from your account settings.
 
-**⚠️ Important:** Do **not** try to install the release zip in Firefox via the normal extension install UI. Firefox requires signed extensions for regular installs, and will reject an unsigned release zip as "not verified". Use the temporary add-on method instead.
+## install a build without a store
 
----
-
-## How to load for testing
-
-### Chrome / Chromium
-
-1. Download the latest release `.zip` from the releases page, or build locally with `npm run build`.
-2. Extract the zip to a folder on your computer.
-3. Open `chrome://extensions` in your address bar.
-4. Turn on **Developer mode** (toggle in the top-right corner).
-5. Click **Load unpacked**.
-6. Select the extracted `dist/chrome` folder.
-7. The extension appears in your toolbar immediately.
-
-**That's it.** Chrome allows unpacked extensions for local testing without any review process.
-
-### Firefox
-
-1. Download the latest release `.zip` from the releases page, or build locally with `npm run build`.
-2. Extract the zip to a folder on your computer.
-3. Open `about:debugging#/runtime/this-firefox` in your address bar.
-4. Click **Load Temporary Add-on...**.
-5. Navigate to the extracted folder and select the file `dist/firefox/manifest.json`.
-6. The extension appears in your toolbar immediately.
-
-**Important notes:**
-
-- This is a **temporary** install — Firefox removes it every time you close and reopen the browser.
-- Use it for testing and early feedback.
-- The long-term path for Firefox users is the signed listing on AMO once review completes.
-
----
-
-## Why Firefox rejects the unsigned zip
-
-Firefox has stricter security requirements than Chrome for extension installations:
-
-- Firefox normally requires all extensions to be signed by Mozilla and reviewed before install.
-- A release `.zip` file is a **distribution artifact**, not a signed/verified extension package.
-- If you try to install it the normal way (e.g., dragging into Firefox or using the extension UI), Firefox will say **"This add-on could not be installed because it appears to be corrupt."** or **"not verified"**. This is expected behavior, not a bug.
-- The **temporary add-on** method (via `about:debugging`) is the proper way to test unsigned code on Firefox before store submission.
-
----
-
-## What to tell users
-
-Use this messaging in your own docs/announcements:
-
-| Path | When | How |
-|------|------|-----|
-| **Store install** | After review approves | Install from Chrome Web Store or AMO like any other extension |
-| **Developer preview** | Right now, for testing | Follow the browser-specific steps above; extract the zip and load unpacked/temporary |
-| **Zip install (Firefox)** | ❌ Not supported | Don't tell users to drag/load the zip normally; use temporary add-on instead |
-
----
-
-## Getting help
-
-- For Chrome dev install issues: make sure Developer Mode is on and you're selecting the correct `dist/chrome` folder.
-- For Firefox dev install issues: use `about:debugging#/runtime/this-firefox` (not the normal add-ons page), and select `manifest.json` inside the extracted folder.
-- For feedback on the extension itself: [file an issue on GitHub](https://github.com/refhub-io/refhub-extensions) or contact the team.
+- **chrome:** `chrome://extensions` → developer mode → load unpacked → `dist/chrome`
+- **firefox:** `about:debugging#/runtime/this-firefox` → load temporary add-on → `dist/firefox/manifest.json`. it's removed when firefox restarts.
