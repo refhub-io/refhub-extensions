@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { authorList, cleanText, cleanUrl, findDoi, firstAuthors, firstDoi, firstYear, isPrivateHost, isSignedUrl, publicUrl, sameSite } from "../src/js/capture/text.js";
+import { authorList, cleanText, cleanUrl, findDoi, firstAuthors, firstDoi, firstYear, isPrivateHost, isSignedUrl, publicUrl, sameHost } from "../src/js/capture/text.js";
 
 test("text: entities, tags, double escapes and odd spaces become one plain line", () => {
   assert.equal(cleanText("R&amp;D and the Reader&#39;s&nbsp;Guide"), "R&D and the Reader's Guide");
@@ -58,7 +58,6 @@ test("signed links are recognised", () => {
 test("a page can't send the extension to the local network, or along with another site's login", () => {
   for (const host of ["localhost", "127.0.0.1", "10.0.0.8", "192.168.1.1", "172.20.0.1", "169.254.169.254", "[::1]", "[fd00::1]", "router.lan", "nas.local"]) assert.ok(isPrivateHost(host), host);
   for (const host of ["arxiv.org", "172.15.0.1", "8.8.8.8", "www.usenix.org", "10.example.org"]) assert.ok(!isPrivateHost(host), host);
-  assert.ok(sameSite("https://www.usenix.org/a", "https://files.usenix.org/b.pdf"));
-  assert.ok(!sameSite("https://a.ac.uk/x", "https://b.ac.uk/y"));
-  assert.ok(!sameSite("https://evil.example/x", "https://mail.example.org/y"));
+  assert.ok(sameHost("https://arxiv.org/abs/1", "https://arxiv.org/pdf/1"));
+  for (const [a, b] of [["https://evil.github.io/x", "https://victim.github.io/y"], ["https://a.ac.uk/x", "https://b.ac.uk/y"], ["http://8.8.1.1/", "http://9.9.1.1/"], ["https://x.org/", "nonsense"]]) assert.ok(!sameHost(a, b), b);
 });

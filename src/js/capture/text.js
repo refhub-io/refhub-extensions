@@ -158,19 +158,12 @@ export function publicUrl(url) {
 
 // ── hosts ───────────────────────────────────────────────────────────────────
 
-/** The registrable part of a host, closely enough: example.com, example.co.uk, tuwien.ac.at. */
-const siteOf = (host) => {
-  const labels = host.split(".");
-  return labels.slice(labels.length > 2 && labels.at(-1).length === 2 && labels.at(-2).length <= 3 ? -3 : -2).join(".");
-};
-
-export function sameSite(a, b) {
-  try {
-    const [left, right] = [new URL(a).hostname, new URL(b).hostname];
-    return left === right || (!isPrivateHost(left) && siteOf(left) === siteOf(right));
-  } catch {
-    return false;
-  }
+/**
+ * Exactly the same host. Deliberately not "the same site": telling a.github.io from b.github.io, or
+ * example.co.uk from co.uk, takes a list of suffixes, and a wrong guess would share someone's login.
+ */
+export function sameHost(a, b) {
+  try { return new URL(a).hostname === new URL(b).hostname; } catch { return false; }
 }
 
 /** This computer and its local network. A web page must not be able to point the extension there. */

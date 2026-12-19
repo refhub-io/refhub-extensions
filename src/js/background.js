@@ -4,7 +4,7 @@ import { browserApi } from "./browser-api.js";
 import { collectPage, fetchPdfInPage, fetchTextInPage } from "./capture/page.js";
 import { candidateDoi, fillFromRecord, needsRecord, NOT_READY, parseHtml, readPaper, recordMatchesPage } from "./capture/metadata.js";
 import { isPdf, readPdf } from "./capture/pdf.js";
-import { cleanUrl, isPrivateHost, isSignedUrl, sameSite } from "./capture/text.js";
+import { cleanUrl, isPrivateHost, isSignedUrl, sameHost } from "./capture/text.js";
 import { publisherFor } from "./publishers/index.js";
 import { loadConfig, saveConfig } from "./storage.js";
 
@@ -232,15 +232,16 @@ async function fetchInTab(tab, url) {
 }
 
 /**
- * A page chooses its own PDF link, so the link is only trusted as far as the page: logins go along
- * on the page's own site alone, and a link to this computer or its network is never followed, unless
- * that's where the page itself is.
+ * A page chooses its own PDF link, so the link is only trusted as far as the page: logins go along to
+ * the page's own host alone, and a link to this computer or its network is never followed, unless
+ * that's where the page itself is. A redirect there can only be noticed afterwards; a page could send
+ * the browser to the same address itself, and what comes back is thrown away.
  */
 async function fetchInWorker(tab, url) {
-  const own = sameSite(tab.url, url);
+  const own = sameHost(tab.url, url);
   if (!own && isPrivateHost(new URL(url).hostname)) return { reason: "failed", detail: "private address" };
   const response = await fetch(url, { credentials: own ? "include" : "omit", headers: { accept: "application/pdf,*/*;q=0.8" } });
-  if (response.url && !sameSite(tab.url, response.url) && isPrivateHost(new URL(response.url).hostname)) {
+  if (response.url && !sameHost(tab.url, response.url) && isPrivateHost(new URL(response.url).hostname)) {
     await response.body?.cancel();
     return { reason: "failed", detail: "private address" };
   }
