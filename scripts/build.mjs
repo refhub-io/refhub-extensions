@@ -121,7 +121,8 @@ function createFirefoxManifest() {
     },
     browser_specific_settings: {
       gecko: {
-        id: "refhub@refhub.io",
+        // The ID of the listing on addons.mozilla.org. It can never change: uploads with another are refused.
+        id: "refhub-capture-prototype@refhub.io",
         strict_min_version: "140.0",
         data_collection_permissions: {
           // The paper's details go to refhub on save, with the reader's API key.
