@@ -71,14 +71,14 @@ manifest strategy:
 2. extract to a folder on disk
 3. open `chrome://extensions`
 4. enable developer mode (top-right toggle)
-5. click load unpacked → select `dist/chrome`
+5. click load unpacked → select `dist/chrome`, or the folder you extracted the zip to
 
 **firefox**
 
 1. run `npm run build` or download the latest release zip
 2. extract to a folder on disk
 3. open `about:debugging#/runtime/this-firefox`
-4. click load temporary add-on → select `dist/firefox/manifest.json`
+4. click load temporary add-on → select `dist/firefox/manifest.json`, or `manifest.json` in the folder you extracted
 
 > firefox temporary add-ons are removed on browser restart — preview/testing only.
 > do **not** load the release zip directly via "extensions → load from file" — firefox rejects unsigned packages.
@@ -110,7 +110,7 @@ nothing runs until you open the popup. since 3.0.0 there is no `cookies` permiss
 
 what is sent to refhub:
 
-- on opening the popup: the doi, to look up missing details and to check the vault for a copy
+- on opening the popup: the doi and title, to look up missing details and to check the vault for a copy
 - on saving: the paper's details and the vault
 - for a pdf: the drive file's id, name and link. the file goes straight from your browser to google drive
 

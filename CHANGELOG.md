@@ -39,6 +39,7 @@ A rebuild of capture and of the interface, for refhub 3.0.
 - Personal, short-lived PDF links are no longer stored in the vault.
 - Saving the settings no longer forgets the last vault, and a new key no longer shows the old key's vaults.
 - The store data declarations say what is sent.
+- The Firefox add-on ID matches the listing on Mozilla Add-ons again, so the store accepts the update.
 
 ### Removed
 - `docs/spec.md` and `docs/api-interaction-notes.md`, the plans for the first version.
