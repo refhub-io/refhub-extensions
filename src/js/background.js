@@ -234,16 +234,21 @@ async function fetchInTab(tab, url) {
 /**
  * A page chooses its own PDF link, so the link is only trusted as far as the page: logins go along to
  * the page's own host alone, and a link to this computer or its network is never followed, unless
- * that's where the page itself is. A redirect there can only be noticed afterwards; a page could send
- * the browser to the same address itself, and what comes back is thrown away.
+ * that's where the page itself is. The browser follows redirects before saying where they led, so a
+ * reply from another host is thrown away, and asked for again without a login.
  */
 async function fetchInWorker(tab, url) {
-  const own = sameHost(tab.url, url);
-  if (!own && isPrivateHost(new URL(url).hostname)) return { reason: "failed", detail: "private address" };
-  const response = await fetch(url, { credentials: own ? "include" : "omit", headers: { accept: "application/pdf,*/*;q=0.8" } });
-  if (response.url && !sameHost(tab.url, response.url) && isPrivateHost(new URL(response.url).hostname)) {
+  const isLocal = (address) => !sameHost(tab.url, address) && isPrivateHost(new URL(address).hostname);
+  const get = (address, credentials) => fetch(address, { credentials, headers: { accept: "application/pdf,*/*;q=0.8" } });
+  if (isLocal(url)) return { reason: "failed", detail: "private address" };
+  let response = await get(url, sameHost(tab.url, url) ? "include" : "omit");
+  if (isLocal(response.url)) {
     await response.body?.cancel();
     return { reason: "failed", detail: "private address" };
+  }
+  if (sameHost(tab.url, url) && !sameHost(tab.url, response.url)) {
+    await response.body?.cancel();
+    response = await get(response.url, "omit");
   }
   if (!response.ok) return { reason: reasonFor(response) };
   const bytes = await readUpTo(response, MAX_PDF_BYTES);
