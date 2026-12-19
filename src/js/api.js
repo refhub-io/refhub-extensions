@@ -17,15 +17,15 @@ export function createApi(config) {
         body: body ? JSON.stringify(body) : undefined,
       });
     } catch {
-      throw new ApiError(0, "offline", "Could not reach refhub. Check your connection and try again.");
+      throw new ApiError(0, "offline", "could not reach refhub. check your connection and try again.");
     }
     const data = await response.json().catch(() => ({}));
     if (response.ok) return data;
     const message = data?.error?.message || "";
-    if (response.status === 401) throw new ApiError(401, "key_rejected", "Your api key was rejected. Check it in settings.");
-    if (response.status === 403) throw new ApiError(403, "key_forbidden", `This api key isn't allowed to do that. ${message}`.trim());
-    if (response.status === 429) throw new ApiError(429, "rate_limited", "Too many requests. Wait a minute and try again.");
-    throw new ApiError(response.status, data?.error?.code || "", message || `Something went wrong at refhub (${response.status}). Try again later.`);
+    if (response.status === 401) throw new ApiError(401, "key_rejected", "your api key was rejected. check it in settings.");
+    if (response.status === 403) throw new ApiError(403, "key_forbidden", `this api key isn't allowed to do that. ${message}`.trim());
+    if (response.status === 429) throw new ApiError(429, "rate_limited", "too many requests. wait a minute and try again.");
+    throw new ApiError(response.status, data?.error?.code || "", message || `something went wrong at refhub (${response.status}). try again later.`);
   };
 
   const item = (vaultId, itemId = "") => `/vaults/${encodeURIComponent(vaultId)}/items${itemId && `/${encodeURIComponent(itemId)}`}`;

@@ -37,7 +37,7 @@ const handlers = {
 
 async function api() {
   const config = await loadConfig();
-  if (!config.apiBaseUrl || !config.apiKey) throw new Error("Add your refhub api key in settings first.");
+  if (!config.apiBaseUrl || !config.apiKey) throw new Error("add your refhub api key in settings first.");
   return createApi(config);
 }
 
@@ -83,7 +83,7 @@ async function runInTab(tabId, func, args = []) {
 
 async function captureTab() {
   const [tab] = await browserApi.tabs.query({ active: true, lastFocusedWindow: true });
-  if (!tab?.id || !/^https?:/i.test(tab.url || "")) throw new Error("Open a paper's web page or pdf first.");
+  if (!tab?.id || !/^https?:/i.test(tab.url || "")) throw new Error("open a paper's web page or pdf first.");
 
   const publisher = publisherFor(tab.url);
   // Null when the browser refuses scripts here: Firefox's PDF viewer does, and so do its own pages.
@@ -161,7 +161,7 @@ async function capturePdf(tab, publisher, isCertain) {
   const url = cleanUrl(tab.url);
   const name = decodeURIComponent(new URL(url).pathname.split("/").pop() || "").replace(/\.pdf$/i, "").replace(/[_+]+/g, " ");
   const file = await downloadPdf(tab, [tab.url]).catch(() => null);
-  if (!file && !isCertain) throw new Error("The browser doesn't let extensions read this page.");
+  if (!file && !isCertain) throw new Error("the browser doesn't let extensions read this page.");
   const inside = file ? await readPdf(file.bytes).catch(() => ({})) : {};
   const known = await publisher.read(reader(tab, tab.url, "")).catch(() => ({}));
   const item = { title: inside.title, authors: inside.authors, doi: known.doi || inside.doi, url: isSignedUrl(url) ? "" : url, pdf_url: isSignedUrl(url) ? "" : url, publication_type: "article" };
@@ -193,8 +193,8 @@ function finish(capture, tab, publisher) {
 // ── saving ──────────────────────────────────────────────────────────────────
 
 async function save({ vaultId, item, pdfUrls = [], privatePdfUrls = [], tabId, tabUrl, savePdf }) {
-  if (!vaultId) throw new Error("Choose a vault first.");
-  if (!item?.title) throw new Error("This page has no title to save.");
+  if (!vaultId) throw new Error("choose a vault first.");
+  if (!item?.title) throw new Error("this page has no title to save.");
   const client = await api();
   const added = await client.addItem(vaultId, item);
   const config = await saveConfig({ lastVaultId: vaultId });

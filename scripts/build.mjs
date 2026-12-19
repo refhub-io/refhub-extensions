@@ -129,14 +129,8 @@ function createFirefoxManifest() {
           optional: [],
         },
       },
-      gecko_android: {
-        strict_min_version: "142.0",
-        data_collection_permissions: {
-          // The paper's details go to refhub on save, with the reader's API key.
-          required: ["websiteContent", "authenticationInfo"],
-          optional: [],
-        },
-      },
+      // The data declaration above covers Android too; Firefox warns about a second one here.
+      gecko_android: { strict_min_version: "142.0" },
     },
   };
 }

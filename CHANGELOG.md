@@ -16,6 +16,7 @@ A rebuild of capture and of the interface, for refhub 3.0.
 - **No cookies.** The extension no longer reads or sends any, and the `cookies` permission is gone.
 - **PDFs are also saved from article pages,** not only from a PDF tab. A checkbox turns it off, and is remembered.
 - New look in the refhub 3.0 identity, with dark and light themes.
+- All text in the popup and settings is lowercase, messages included. Paper details and vault names keep their own capitals.
 - Settings check the API key before saving it.
 
 ### Added

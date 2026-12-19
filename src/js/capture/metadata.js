@@ -74,7 +74,7 @@ function readJsonLd(blocks) {
 
 const BOT_CHECK = /^(just a moment|attention required|access denied|client challenge|verifying your browser|security check|are you a robot|human verification|checking your browser|request rejected|pardon our interruption|robot check|oh noes|making sure you|service unavailable|error: the request|40[134]\b|(page )?not found|50[023]\b)/i;
 
-export const NOT_READY = "This site is checking your browser or blocking the page. Once the paper shows, open refhub again.";
+export const NOT_READY = "this site is checking your browser or blocking the page. once the paper shows, open refhub again.";
 
 const clipAbstract = (value, title, authors) => {
   const text = cleanText(value).replace(/^abstract[\s:.–-]*/i, "");
@@ -168,7 +168,7 @@ export function readPaper(page, known = {}) {
     scholarly,
     // Without a type of its own, the DOI record decides what kind of paper it is.
     typeKnown: Boolean(type),
-    blockReason: botCheck ? (item.doi ? "" : NOT_READY) : !item.title || !item.url ? "This page has no title to save." : "",
+    blockReason: botCheck ? (item.doi ? "" : NOT_READY) : !item.title || !item.url ? "this page has no title to save." : "",
   };
 }
 
