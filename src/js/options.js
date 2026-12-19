@@ -18,7 +18,7 @@ $("show-key").addEventListener("click", () => {
 $("clear").addEventListener("click", async () => {
   await clearConfig();
   await fill();
-  notice("Disconnected. Your key is gone from this browser.", "success");
+  notice("disconnected. your key is gone from this browser.", "success");
 });
 
 // A key is tried before it's kept: a typo used to be saved as if it worked.
@@ -34,11 +34,11 @@ $("form").addEventListener("submit", async (event) => {
   try {
     const { writable } = await sendRuntimeMessage({ type: "refhub:check-key", config });
     await saveConfig(config);
-    if (writable) notice(`Connected. You can save to ${writable} vault${writable === 1 ? "" : "s"}.`, "success");
-    else notice("Connected, but this key can't write to any vault. Give it vaults:write, or create a vault first.", "warn");
+    if (writable) notice(`connected. you can save to ${writable} vault${writable === 1 ? "" : "s"}.`, "success");
+    else notice("connected, but this key can't write to any vault. give it vaults:write, or create a vault first.", "warn");
   } catch (error) {
-    const message = error.code === "key_rejected" ? "This key was rejected, so it wasn't saved. Check that you copied all of it." : `${error.message} The key wasn't saved.`;
-    notice(message, "error");
+    const message = error.code === "key_rejected" ? "this key was rejected, so it wasn't saved. check that you copied all of it." : `${error.message} the key wasn't saved.`;
+    notice(message.toLowerCase(), "error");
   } finally {
     $("save").disabled = false;
     $("save").textContent = "check and save";

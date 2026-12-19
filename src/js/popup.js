@@ -6,11 +6,11 @@ const send = (type, data = {}) => sendRuntimeMessage({ type: `refhub:${type}`, .
 
 const TYPES = { article: "article", inproceedings: "conference paper", incollection: "book chapter", book: "book", phdthesis: "phd thesis", mastersthesis: "master's thesis", techreport: "report", misc: "web page" };
 const PDF_PROBLEMS = {
-  no_access: "but the publisher didn't give your browser the pdf. Open the pdf in a tab, then save it from there.",
+  no_access: "but the publisher didn't give your browser the pdf. open the pdf in a tab, then save it from there.",
   not_found: "but the publisher has no pdf at that address.",
-  too_large: "but the pdf is over 100 MB, too big to copy.",
+  too_large: "but the pdf is over 100 mb, too big to copy.",
   drive_not_linked: "but google drive isn't linked to this account.",
-  drive_failed: "but google drive didn't take the pdf. Try again later.",
+  drive_failed: "but google drive didn't take the pdf. try again later.",
   not_attached: "and the pdf is in your drive, but refhub couldn't attach it to the paper.",
   failed: "but the pdf couldn't be downloaded.",
 };
@@ -60,14 +60,14 @@ function show(id) {
 }
 
 function fail(message) {
-  $("failed-text").textContent = message;
+  $("failed-text").textContent = message.toLowerCase();
   show("failed");
 }
 
 async function loadCapture() {
   capture = null;
   const result = await send("capture");
-  if (!result.saveable) throw new Error(result.blockReason || "This page has nothing to save.");
+  if (!result.saveable) throw new Error(result.blockReason || "this page has nothing to save.");
   capture = result;
   render(result);
 }
@@ -108,7 +108,7 @@ async function loadVaults(forceRefresh) {
   const options = vaults.map((vault) => new Option(vault.permission === "owner" ? vault.name : `${vault.name} (shared)`, vault.id, false, vault.id === config.lastVaultId));
   $("vault").replaceChildren(...(options.length ? options : [new Option("no_vault_to_save_to", "")]));
   $("vault").disabled = !options.length;
-  if (!options.length) notice("This key can't write to any vault. Create one with vaults:write, or add a vault in refhub.", "error");
+  if (!options.length) notice("this key can't write to any vault. create one with vaults:write, or add a vault in refhub.", "error");
   syncButton();
 }
 
@@ -132,7 +132,7 @@ async function checkDuplicate() {
   const existing = await send("find-duplicate", { vaultId, item: { title: capture.item.title, doi: capture.item.doi } }).catch(() => null);
   if (vaultId !== $("vault").value || saved) return;
   capture.duplicate = Boolean(existing);
-  notice(existing ? "This vault already has this paper." : "", "warn", existing && vaultAddress(vaultId));
+  notice(existing ? "this vault already has this paper." : "", "warn", existing && vaultAddress(vaultId));
   syncButton();
 }
 
@@ -153,13 +153,13 @@ async function save() {
     const { openUrl, pdf } = await send("save", { vaultId, item, pdfUrls, privatePdfUrls, tabId, tabUrl, savePdf });
     saved = true;
     const outcome = !pdf ? "." : pdf.stored ? ", with its pdf in your drive." : `, ${PDF_PROBLEMS[pdf.reason] || PDF_PROBLEMS.failed}`;
-    notice(`Saved to ${vault?.name || "refhub"}${outcome}`, pdf && !pdf.stored ? "warn" : "success");
+    notice(`saved to ${vault?.name || "refhub"}${outcome}`, pdf && !pdf.stored ? "warn" : "success");
     $("open-vault").href = openUrl;
     $("open-vault").hidden = false;
     $("save").hidden = true;
     $("open-vault").focus();
   } catch (error) {
-    notice(error.message, "error");
+    notice(error.message.toLowerCase(), "error");
     syncButton();
   }
 }

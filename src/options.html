@@ -19,14 +19,14 @@
       <div class="intro">
         <div>
           <h1>// extension_<span>settings</span></h1>
-          <p>Connect this browser to your vaults, then save the paper you're reading from the toolbar or with <kbd>alt</kbd> <kbd>shift</kbd> <kbd>r</kbd>.</p>
+          <p>connect this browser to your vaults, then save the paper you're reading from the toolbar or with <kbd>alt</kbd> <kbd>shift</kbd> <kbd>r</kbd>.</p>
         </div>
         <div class="bibbi"><img src="art/laptop.webp" width="150" height="150" alt="" /><svg viewBox="0 0 56 60" aria-hidden="true"><path d="M21 0Q24 21 42 23Q24 26 21 46Q18 26 0 23Q18 21 21 0M45 35Q46 46 56 47Q46 48 45 60Q43 48 34 47Q43 46 45 35" /></svg></div>
       </div>
 
       <section class="panel">
         <h2>// api_key</h2>
-        <p>Create a key in <a id="keys-link" href="https://refhub.io/profile-edit?tab=api-keys" target="_blank" rel="noreferrer">account settings</a> with <code>vaults:read</code> and <code>vaults:write</code>. You can limit it to the vaults you want to save to.</p>
+        <p>create a key in <a id="keys-link" href="https://refhub.io/profile-edit?tab=api-keys" target="_blank" rel="noreferrer">account settings</a> with <code>vaults:read</code> and <code>vaults:write</code>. you can limit it to the vaults you want to save to.</p>
         <form id="form">
           <div id="endpoints" hidden>
             <div class="field"><label for="api-base-url">api_address</label><input id="api-base-url" type="url" placeholder="https://refhub-api.netlify.app" /></div>
@@ -50,17 +50,17 @@
       <section class="panel">
         <h2>// what_leaves_your_browser</h2>
         <ul>
-          <li><b>When you open the popup,</b> the page in front of you is read on your computer. If a paper is missing its authors, year or venue, its DOI is sent to refhub to look them up. The DOI is also checked against the chosen vault, to spot a copy you already have.</li>
-          <li><b>When you save,</b> the paper's details go to the vault you chose.</li>
-          <li><b>When you save the pdf,</b> your browser downloads it with your own access and puts it in your Google Drive. The file doesn't pass through refhub.</li>
-          <li><b>Never sent:</b> cookies, the rest of the page, or anything from tabs you don't open the popup on.</li>
+          <li><b>when you open the popup,</b> the page in front of you is read on your computer. if a paper is missing its authors, year or venue, its doi is sent to refhub to look them up. the doi is also checked against the chosen vault, to spot a copy you already have.</li>
+          <li><b>when you save,</b> the paper's details go to the vault you chose.</li>
+          <li><b>when you save the pdf,</b> your browser downloads it with your own access and puts it in your google drive. the file doesn't pass through refhub.</li>
+          <li><b>never sent:</b> cookies, the rest of the page, or anything from tabs you don't open the popup on.</li>
         </ul>
       </section>
 
       <section class="panel">
         <h2>// permissions</h2>
         <dl>
-          <dt>access to websites</dt><dd>to read a paper's page, find the article behind a pdf, and download the pdf from its publisher. Used only when you open the popup.</dd>
+          <dt>access to websites</dt><dd>to read a paper's page, find the article behind a pdf, and download the pdf from its publisher. used only when you open the popup.</dd>
           <dt>active tab, scripting</dt><dd>to read the page you opened the popup on.</dd>
           <dt>storage</dt><dd>to keep your api key and last vault on this computer.</dd>
         </dl>
