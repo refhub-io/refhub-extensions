@@ -7,6 +7,40 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this project uses [Semantic Versioning](https://semver.org/). History prior
 to 2.0.0 was not tracked in this file.
 
+## [3.0.0] - 2026-12-19
+
+A rebuild of capture and of the interface, for refhub 3.0.
+
+### Changed
+- **Your browser downloads every PDF** and puts it straight in your Google Drive (#13, #14). Until now refhub's server usually fetched it, with your cookies for that site, and publishers that block servers (Wiley, ACM, bioRxiv) refused.
+- **No cookies.** The extension no longer reads or sends any, and the `cookies` permission is gone.
+- **PDFs are also saved from article pages,** not only from a PDF tab. A checkbox turns it off, and is remembered.
+- New look in the refhub 3.0 identity, with dark and light themes.
+- Settings check the API key before saving it.
+
+### Added
+- Volume, issue, pages, publisher, ISSN, ISBN, keywords and the kind of paper (conference paper, chapter, thesis, report).
+- A lookup by DOI when a page lacks authors, year or venue. It also saves papers whose page is behind a bot check, when the address has the DOI.
+- A warning when the vault already has the paper.
+- `Alt+Shift+R` opens the popup; `Ctrl+S` saves.
+- Articles behind PDFs on Nature, OpenReview, ACL, PMLR, NeurIPS, CVF, PLOS, Frontiers, MDPI, PMC and Open Journal Systems, and on more Atypon sites.
+- Tests, and CI.
+
+### Fixed
+- ACM papers are saved with their DOI, year and proceedings, and without "View Profile" as an author (#10).
+- The year was missing on sites that only give `citation_date`, such as PLOS and Open Journal Systems, and wrong on arXiv, where the latest revision was used.
+- arXiv papers are saved with their DOI.
+- Authors were listed twice when a page names them in two ways (Springer chapters, Frontiers), and names could be in either order.
+- Error pages and bot checks ("Just a moment...", "403") are no longer saved as papers.
+- A sign-in page behind a PDF link is no longer uploaded as the PDF.
+- If refhub can't attach an uploaded PDF, the popup says so instead of reporting success.
+- Personal, short-lived PDF links are no longer stored in the vault.
+- Saving the settings no longer forgets the last vault, and a new key no longer shows the old key's vaults.
+- The store data declarations say what is sent.
+
+### Removed
+- `build-info.json` is no longer readable by websites, which could use it to detect the extension.
+
 ## [2.0.1] - 2026-08-22
 
 ### Added

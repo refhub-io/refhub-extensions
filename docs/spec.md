@@ -1,5 +1,7 @@
 # RefHub Browser Extension Spec
 
+> written before the first release, and kept for its reasoning. the README describes what the extension does now.
+
 ## 1. Goals
 
 ### Goals

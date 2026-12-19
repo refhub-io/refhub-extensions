@@ -7,18 +7,21 @@
 
 browser extension for saving papers to refhub directly from any tab. one shared source tree, browser-specific manifests for chrome and firefox.
 
-Current release baseline: `2.0.1`. See `CHANGELOG.md` for release notes.
+current version: `3.0.0`. see [`CHANGELOG.md`](./CHANGELOG.md).
 
 ---
 
 ## // what it does
 
-- reads the current tab url on user action
-- extracts metadata from the page — canonical url, citation meta tags, json-ld, open graph, document metadata
-- shows a popup preview with page type, doi, source, and normalized fields
-- lists writable vaults and saves the item via `POST /api/v1/vaults/:vaultId/items`
-- detects linked google drive storage and copies the pdf into the managed drive folder when available
-- opens the matching refhub route after save — `/public/:slug` for public vaults, `/vault/:id` for private
+open it on a paper's page, in a publisher's reader, or on a pdf:
+
+- reads title, authors, year, venue, volume, issue, pages, doi, abstract, keywords and type
+- looks the doi up in refhub when authors, year or venue are missing
+- tells you when the chosen vault already has the paper
+- saves it to a vault you can write to
+- saves its pdf to your google drive, when drive is linked in refhub. your browser downloads it, with your own access
+
+opens with `alt+shift+r`, saves with `enter` or `ctrl+s`. dark by default, with a light theme.
 
 ---
 
@@ -86,48 +89,49 @@ see [`docs/RELEASE_NOTES.md`](./docs/RELEASE_NOTES.md) for detailed user-facing 
 
 ## // setup
 
-1. sign in to refhub
-2. open `refhub.io/profile-edit` → `api_keys` tab
-3. create a key with `vaults:read` and `vaults:write`
-4. optionally restrict the key to selected vaults
-5. open the extension options page and paste the api key
-6. open a supported page, click the extension action
-7. confirm the preview, choose a vault, click `save_to_refhub`
+1. in refhub, open [account settings → api_keys](https://refhub.io/profile-edit?tab=api-keys)
+2. create a key with `vaults:read` and `vaults:write`. you can limit it to some vaults
+3. paste it in the extension's settings. it's checked before it's saved
+4. optional: link google drive under `storage` in account settings, to save pdfs
 
-required scopes: `vaults:read` · `vaults:write`
-
-not required: `vaults:export`
-
-for local or self-hosted testing, build with `REFHUB_ALLOW_CUSTOM_URLS=1` then set:
-- `refhub api base url` — backend origin only, no `/api/v1` suffix
-- `refhub app url` — frontend origin for post-save links
+for local or self-hosted work, a dev build also asks for the api address (no `/api/v1`) and the app address.
 
 ---
 
 ## // permissions
 
-| permission | reason |
+| permission | why |
 |---|---|
-| `activeTab` | capture only runs after explicit user action on the current tab |
-| `scripting` | extract metadata from the active tab |
-| `storage` | persist api key and last-used vault locally |
-| host permissions | narrowed to bundled refhub api origin in release builds; broader in dev builds for local override targets |
+| access to all websites | papers are on thousands of sites, and a pdf is often on a different one than its article. used to read the page, find the article behind a pdf, and download the pdf |
+| `activeTab`, `scripting` | read the page you opened the popup on |
+| `storage` | keep the api key, last vault and pdf choice on this computer |
+
+nothing runs until you open the popup. since 3.0.0 there is no `cookies` permission, and no cookie is ever sent to refhub.
+
+what is sent to refhub:
+
+- on opening the popup: the doi, to look up missing details and to check the vault for a copy
+- on saving: the paper's details and the vault
+- for a pdf: the drive file's id, name and link. the file goes straight from your browser to google drive
 
 ---
 
 ## // supported pages
 
-in scope:
-- doi landing pages
-- pages with `citation_*` metadata
-- pages with article-like json-ld
-- generic pages with usable title + url fallback
+any page with citation metadata, which covers most publishers, repositories and open journal systems. these get extra handling:
 
-out of scope:
-- direct pdf tabs
-- multi-item search / index pages
-- background crawling or persistent site access
-- full auth / token exchange inside the extension
+| site | what's special |
+|---|---|
+| arxiv, biorxiv, medrxiv | doi and first-version year; abstract, html and pdf pages |
+| acm, wiley, taylor & francis, sage, science and others on atypon | the pdf reader, and acm's pages, which have no citation tags |
+| ieee xplore | details and pdf from the article page or the pdf reader |
+| sciencedirect | authors, and the article behind a signed pdf link |
+| springer, nature, plos, frontiers, mdpi, pmc, hal | the article behind a pdf |
+| openreview, acl, pmlr, neurips, cvf | the article behind a pdf |
+
+other pdfs are identified by the doi inside them. pages without citation metadata are saved as `misc`.
+
+not supported: search results and other pages with many papers, and pages that are still checking your browser.
 
 ---
 
@@ -135,19 +139,23 @@ out of scope:
 
 ```
 src/js/
-  background.js   ← extraction orchestration, refhub api calls, vault caching, post-save routing
-  popup.js        ← capture preview, vault picker, save flow
-  options.js      ← api key config, dev endpoint overrides
-scripts/
-  build.mjs       ← emits browser-specific manifests from shared source tree
+  background.js      reads the tab, saves, stores the pdf
+  popup.js           the popup
+  options.js         settings
+  api.js             the refhub api routes it uses
+  capture/
+    page.js          runs in the tab: collects, doesn't interpret
+    metadata.js      page → one refhub paper
+    text.js          names, dates, dois, addresses
+    pdf.js           finds the doi inside a pdf
+  publishers/        one small module per site that needs it; simple.js for one-line rules
+test/                node --test, no dependencies
 ```
 
-capture uses `activeTab` + `scripting.executeScript` — no persistent access to arbitrary sites.
+to support a site: check that a page really needs help first (most don't), add a rule to `publishers/simple.js` or a module, and add its addresses to `test/publishers.test.js`.
 
----
-
-## // cross-browser strategy
-
-shared across browsers: popup ui, extraction heuristics, normalization, storage schema, refhub api client.
-
-isolated per browser: manifests, a thin `chrome` vs `browser` api compatibility layer, auth handoff, service worker lifecycle differences.
+```sh
+npm test
+npm run build
+npm run package   # zips for both stores
+```

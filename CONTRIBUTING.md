@@ -47,6 +47,7 @@ Open a PR for every change.
 Run:
 
 ```sh
+npm test
 npm run build
 ```
 

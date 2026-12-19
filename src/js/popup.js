@@ -1,316 +1,187 @@
 import { browserApi, sendRuntimeMessage } from "./browser-api.js";
 import { saveConfig } from "./storage.js";
 
-const elements = {
-  banner: document.querySelector("#message-banner"),
-  overlay: document.querySelector("#loading-overlay"),
-  overlayLabel: document.querySelector("#overlay-label"),
-  setupCard: document.querySelector("#setup-card"),
-  setupButton: document.querySelector("#setup-button"),
-  setupAppLink: document.querySelector("#setup-app-link"),
-  setupAppBase: document.querySelector("#setup-app-base"),
-  setupApiBase: document.querySelector("#setup-api-base"),
-  captureCard: document.querySelector("#capture-card"),
-  captureLoading: document.querySelector("#capture-loading"),
-  captureContent: document.querySelector("#capture-content"),
-  confidenceBadge: document.querySelector("#confidence-badge"),
-  captureTitle: document.querySelector("#capture-title"),
-  captureSubtitle: document.querySelector("#capture-subtitle"),
-  pageType: document.querySelector("#field-page-type"),
-  doi: document.querySelector("#field-doi"),
-  source: document.querySelector("#field-source"),
-  url: document.querySelector("#field-url"),
-  pdfUrl: document.querySelector("#field-pdf-url"),
-  vaultCard: document.querySelector("#vault-card"),
-  vaultSelect: document.querySelector("#vault-select"),
-  refreshVaults: document.querySelector("#refresh-vaults"),
-  driveCard: document.querySelector("#drive-card"),
-  drivePill: document.querySelector("#drive-pill"),
-  driveCopy: document.querySelector("#drive-copy"),
-  saveButton: document.querySelector("#save-button"),
-  openOptions: document.querySelector("#open-options"),
-  quickStatus: document.querySelector("#quick-status"),
-  vaultHint: document.querySelector("#vault-hint"),
+const $ = (id) => document.getElementById(id);
+const send = (type, data = {}) => sendRuntimeMessage({ type: `refhub:${type}`, ...data });
+
+const TYPES = { article: "article", inproceedings: "conference paper", incollection: "book chapter", book: "book", phdthesis: "phd thesis", mastersthesis: "master's thesis", techreport: "report", misc: "web page" };
+const PDF_PROBLEMS = {
+  no_access: "but the publisher didn't give your browser the pdf. Open the pdf in a tab, then save it from there.",
+  not_found: "but the publisher has no pdf at that address.",
+  too_large: "but the pdf is over 100 MB, too big to copy.",
+  drive_not_linked: "but google drive isn't linked to this account.",
+  drive_failed: "but google drive didn't take the pdf. Try again later.",
+  not_attached: "and the pdf is in your drive, but refhub couldn't attach it to the paper.",
+  failed: "but the pdf couldn't be downloaded.",
 };
 
-let currentCapture = null;
-let writableVaults = [];
-let currentConfig = null;
-let currentDriveStatus = null;
-let dotsTimer = null;
+let capture = null;
+let vaults = [];
+let config = null;
+let drive = null;
+let saved = false;
 
-document.querySelector("#setup-button").addEventListener("click", openOptions);
-elements.openOptions.addEventListener("click", openOptions);
-elements.refreshVaults.addEventListener("click", () => loadVaults(true));
-elements.saveButton.addEventListener("click", saveCapture);
-elements.vaultSelect.addEventListener("change", async () => {
-  syncSaveButton();
-  if (!currentConfig) {
-    return;
-  }
-  currentConfig = await saveConfig({
-    ...currentConfig,
-    lastVaultId: elements.vaultSelect.value,
-  });
+$("open-settings").addEventListener("click", openSettings);
+$("setup-settings").addEventListener("click", openSettings);
+$("retry").addEventListener("click", start);
+$("refresh").addEventListener("click", async () => { await loadVaults(true); await checkDuplicate(); });
+$("vault").addEventListener("change", async () => {
+  config = await saveConfig({ lastVaultId: $("vault").value });
+  saved = false;
+  await checkDuplicate();
+});
+$("save-pdf").addEventListener("change", () => saveConfig({ savePdf: $("save-pdf").checked }));
+$("save-form").addEventListener("submit", (event) => { event.preventDefault(); save(); });
+// The app's own save shortcut. Enter already submits the form.
+addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); save(); }
 });
 
-bootstrap().catch((error) => {
-  showBanner(error.message, "error");
-  elements.captureCard.classList.remove("hidden");
-  elements.captureLoading.textContent = "// failed_to_initialize_popup";
-});
+start();
 
-async function bootstrap() {
-  elements.saveButton.textContent = "connecting_...";
-
-  const state = await sendRuntimeMessage({ type: "refhub:get-popup-state" });
-  currentConfig = state.config;
-
-  if (!state.config.apiBaseUrl || !state.config.apiKey) {
-    elements.setupCard.classList.remove("hidden");
-    renderSetupState(state.config);
-    showBanner("finish setup before saving capture.", "error");
-    syncSaveButton();
-    return;
-  }
-
-  elements.captureCard.classList.remove("hidden");
-  elements.vaultCard.classList.remove("hidden");
-  elements.driveCard.classList.remove("hidden");
-  renderSetupState(state.config);
-  renderQuickStatus(state.config);
-
-  await Promise.all([extractCurrentTab(), loadVaults(false), loadGoogleDriveStatus(false)]);
-}
-
-async function extractCurrentTab() {
-  showOverlay("// extracting_metadata");
-  elements.captureLoading.classList.remove("hidden");
-  elements.captureContent.classList.add("hidden");
-  elements.saveButton.disabled = true;
-
+async function start() {
+  show("capture");
+  $("paper").setAttribute("aria-busy", "true");
+  notice("");
   try {
-    currentCapture = await sendRuntimeMessage({ type: "refhub:extract-current-tab" });
-    renderCapture(currentCapture);
-    if (!currentCapture.saveable) {
-      showBanner(currentCapture.blockReason, "error");
-    } else if (currentCapture.warnings?.length) {
-      showBanner(`metadata extracted • ${currentCapture.warnings[0]}`, "warning");
-    } else {
-      showBanner("metadata extracted • ready_to_save", "success");
-    }
+    ({ config } = await send("get-config"));
+    $("setup-keys").href = `${config.appBaseUrl}/profile-edit?tab=api-keys`;
+    if (!config.apiKey) return show("setup");
+    // The page first: it doesn't need the API, so it shows while the vaults load.
+    await Promise.all([loadCapture(), loadVaults(false), loadDrive()]);
+    if (capture) await checkDuplicate();
   } catch (error) {
-    currentCapture = null;
-    showBanner(error.message, "error");
-    elements.captureLoading.textContent = "// could_not_extract_tab_metadata";
-  } finally {
-    hideOverlay();
+    fail(error.message);
   }
 }
 
-function showOverlay(label) {
-  let count = 0;
-  elements.overlayLabel.textContent = label;
-  elements.overlay.classList.remove("hidden");
-  dotsTimer = setInterval(() => {
-    count = (count + 1) % 4;
-    elements.overlayLabel.textContent = label + ".".repeat(count);
-  }, 400);
+function show(id) {
+  for (const section of ["setup", "failed", "capture"]) $(section).hidden = section !== id;
 }
 
-function hideOverlay() {
-  clearInterval(dotsTimer);
-  dotsTimer = null;
-  elements.overlay.classList.add("hidden");
+function fail(message) {
+  $("failed-text").textContent = message;
+  show("failed");
+}
+
+async function loadCapture() {
+  capture = null;
+  const result = await send("capture");
+  if (!result.saveable) throw new Error(result.blockReason || "This page has nothing to save.");
+  capture = result;
+  render(result);
+}
+
+function render({ item, hostname, missing, pageType, scholarly }) {
+  $("type").textContent = pageType === "pdf" && !scholarly ? "pdf" : TYPES[item.publication_type] || item.publication_type;
+  $("host").textContent = hostname;
+  $("title").textContent = item.title;
+  $("title").title = item.title;
+  $("authors").textContent = authorLine(item.authors);
+  $("authors").title = (item.authors || []).join(", ");
+  $("venue").textContent = [item.journal, item.year].filter(Boolean).join(" • ");
+  $("missing").hidden = !missing.length;
+  $("missing").textContent = missing.length ? `missing: ${missing.map((key) => (key === "journal" ? "venue" : key)).join(" • ")}` : "";
+
+  const volume = [item.volume && `vol ${item.volume}`, item.issue && `no ${item.issue}`, item.pages && `pp ${item.pages}`].filter(Boolean).join(" • ");
+  const fields = [["doi", item.doi], ["published_in", volume], ["publisher", item.publisher], ["abstract", item.abstract], ["keywords", item.keywords?.join(", ")], ["url", item.url], ["pdf", item.pdf_url]];
+  $("fields").replaceChildren(...fields.filter(([, value]) => value).flatMap(([name, value]) => {
+    const term = document.createElement("dt");
+    const text = document.createElement("dd");
+    term.textContent = name;
+    text.textContent = value;
+    return [term, text];
+  }));
+  $("more").hidden = !$("fields").childElementCount;
+  $("paper").setAttribute("aria-busy", "false");
+  renderPdfOption();
+  syncButton();
+}
+
+function authorLine(authors = []) {
+  return authors.length > 4 ? `${authors.slice(0, 3).join(", ")} and ${authors.length - 3} more` : authors.join(", ");
 }
 
 async function loadVaults(forceRefresh) {
-  elements.vaultSelect.disabled = true;
-  elements.vaultSelect.innerHTML = "";
+  $("vault").disabled = true;
+  ({ vaults, config } = await send("list-vaults", { forceRefresh }));
+  const options = vaults.map((vault) => new Option(vault.permission === "owner" ? vault.name : `${vault.name} (shared)`, vault.id, false, vault.id === config.lastVaultId));
+  $("vault").replaceChildren(...(options.length ? options : [new Option("no_vault_to_save_to", "")]));
+  $("vault").disabled = !options.length;
+  if (!options.length) notice("This key can't write to any vault. Create one with vaults:write, or add a vault in refhub.", "error");
+  syncButton();
+}
 
+async function loadDrive() {
+  drive = await send("drive-status").catch(() => null);
+  renderPdfOption();
+}
+
+function renderPdfOption() {
+  const hasPdf = Boolean(capture?.pdfUrls?.length);
+  const available = Boolean(drive?.linked && hasPdf);
+  $("save-pdf").disabled = !available;
+  $("save-pdf").checked = available && config?.savePdf !== false;
+  $("pdf-note").textContent = !drive ? "drive_status_unavailable" : !drive.linked ? "link drive in refhub, under storage" : !capture ? "looking_for_pdf" : !hasPdf ? "no_pdf_on_this_page" : `to your ${drive.folder_name || "refhub"} folder`;
+}
+
+/** A second copy is allowed, but never by accident. */
+async function checkDuplicate() {
+  const vaultId = $("vault").value;
+  if (!capture?.item.doi || !vaultId || saved) return;
+  const existing = await send("find-duplicate", { vaultId, item: { title: capture.item.title, doi: capture.item.doi } }).catch(() => null);
+  if (vaultId !== $("vault").value || saved) return;
+  capture.duplicate = Boolean(existing);
+  notice(existing ? "This vault already has this paper." : "", "warn", existing && vaultAddress(vaultId));
+  syncButton();
+}
+
+function vaultAddress(vaultId) {
+  return `${config.appBaseUrl}/vault/${vaultId}`;
+}
+
+async function save() {
+  if ($("save").disabled || !capture) return;
+  const vaultId = $("vault").value;
+  const vault = vaults.find((entry) => entry.id === vaultId);
+  const savePdf = $("save-pdf").checked && !$("save-pdf").disabled;
+  $("save").disabled = true;
+  $("save").textContent = savePdf ? "saving paper and pdf..." : "saving...";
+  notice("");
   try {
-    const response = await sendRuntimeMessage({ type: "refhub:list-vaults", forceRefresh });
-    writableVaults = response.vaults;
-    currentConfig = response.config;
-    renderVaults(response.vaults, response.config.lastVaultId);
+    const { item, pdfUrls, tabId, tabUrl } = capture;
+    const { openUrl, pdf } = await send("save", { vaultId, item, pdfUrls, tabId, tabUrl, savePdf });
+    saved = true;
+    const outcome = !pdf ? "." : pdf.stored ? ", with its pdf in your drive." : `, ${PDF_PROBLEMS[pdf.reason] || PDF_PROBLEMS.failed}`;
+    notice(`Saved to ${vault?.name || "refhub"}${outcome}`, pdf && !pdf.stored ? "warn" : "success");
+    $("open-vault").href = openUrl;
+    $("open-vault").hidden = false;
+    $("save").hidden = true;
+    $("open-vault").focus();
   } catch (error) {
-    writableVaults = [];
-    showBanner(error.message, "error");
-  } finally {
-    syncSaveButton();
+    notice(error.message, "error");
+    syncButton();
   }
 }
 
-async function loadGoogleDriveStatus(forceRefresh) {
-  try {
-    currentDriveStatus = await sendRuntimeMessage({ type: "refhub:get-google-drive-status", forceRefresh });
-    renderGoogleDriveStatus(currentDriveStatus);
-  } catch (error) {
-    currentDriveStatus = {
-      linked: false,
-      folder_status: "unlinked",
-      folder_name: null,
-      folder_id: null,
-    };
-    renderGoogleDriveStatus(currentDriveStatus, error.message);
+function syncButton() {
+  $("save").hidden = saved;
+  $("open-vault").hidden = !saved;
+  $("save").disabled = !(capture?.saveable && $("vault").value && !$("vault").disabled);
+  $("save").textContent = capture?.duplicate ? "save another copy" : "save paper";
+}
+
+function notice(text, kind = "", link = "") {
+  const box = $("notice");
+  box.hidden = !text;
+  box.className = `notice ${kind}`;
+  box.textContent = text;
+  if (text && link) {
+    const anchor = Object.assign(document.createElement("a"), { href: link, textContent: "open vault", target: "_blank", rel: "noreferrer" });
+    box.append(" ", anchor);
   }
 }
 
-function renderCapture(capture) {
-  elements.captureLoading.classList.add("hidden");
-  elements.captureContent.classList.remove("hidden");
-  elements.confidenceBadge.textContent = `${Math.round(capture.confidence * 100)}% confidence`;
-  elements.captureTitle.textContent = capture.item.title || "untitled_page";
-  elements.captureSubtitle.textContent = buildSubtitle(capture.item);
-  elements.pageType.textContent = capture.pageType;
-  elements.doi.textContent = capture.item.doi || "not_found";
-  elements.source.textContent = capture.item.journal || capture.hostname || "unknown_source";
-  elements.url.textContent = capture.item.url || "-";
-  elements.pdfUrl.textContent = capture.item.pdf_url || "not_detected";
-  syncSaveButton();
-}
-
-function buildSubtitle(item) {
-  const left = item.authors?.length ? item.authors.join(", ") : "no_authors_found";
-  const right = [item.year, item.journal].filter(Boolean).join(" · ");
-  return right ? `${left} · ${right}` : left;
-}
-
-function renderVaults(vaults, lastVaultId) {
-  if (!vaults.length) {
-    const option = document.createElement("option");
-    option.value = "";
-    option.textContent = "no_writable_vaults_found";
-    elements.vaultSelect.append(option);
-    elements.vaultSelect.disabled = true;
-    elements.vaultHint.textContent = "// current_key_cannot_write_any_accessible_vault";
-    showBanner("no writable vaults available for this key.", "error");
-    return;
-  }
-
-  const fragment = document.createDocumentFragment();
-  for (const vault of vaults) {
-    const option = document.createElement("option");
-    option.value = vault.id;
-    option.textContent = `${vault.name} • ${vault.permission}`;
-    if (vault.id === lastVaultId) {
-      option.selected = true;
-    }
-    fragment.append(option);
-  }
-
-  if (!lastVaultId) {
-    fragment.firstChild.selected = true;
-  }
-
-  elements.vaultSelect.replaceChildren(fragment);
-  elements.vaultSelect.disabled = false;
-  elements.vaultHint.textContent = "// vault route: /vault/:id";
-  syncSaveButton();
-}
-
-async function saveCapture() {
-  if (!currentCapture?.saveable) {
-    return;
-  }
-
-  const vaultId = elements.vaultSelect.value;
-  if (!vaultId) {
-    showBanner("choose a writable vault first.", "error");
-    return;
-  }
-
-  elements.saveButton.disabled = true;
-  showOverlay("// saving_to_vault");
-
-  try {
-    const response = await sendRuntimeMessage({
-      type: "refhub:save-item",
-      payload: {
-        vaultId,
-        item: currentCapture.item,
-        captureContext: {
-          sourceTabId: currentCapture.sourceTabId,
-          sourceTabUrl: currentCapture.sourceTabUrl,
-          sourcePageUrl: currentCapture.sourcePageUrl,
-          pageType: currentCapture.pageType,
-        },
-      },
-    });
-
-    const vault = writableVaults.find((entry) => entry.id === vaultId);
-    const vaultLabel = vault ? `saved_to ${vault.name}` : "saved_to_refhub";
-    const pdfStorage = response.response?.data?.[0]?.pdf_storage;
-    let bannerText = vaultLabel;
-    if (pdfStorage?.stored) {
-      bannerText += " • pdf_sent_to_drive";
-    } else if (pdfStorage?.attempted) {
-      bannerText += ` • ${driveFailureNote(pdfStorage.message)}`;
-    }
-    // Pass openUrl so the banner renders a clickable "open ↗" link.
-    // We deliberately do NOT auto-open a new tab here — doing so steals focus
-    // from the popup window and causes the browser to close it before the user
-    // can read the success state.
-    showBanner(bannerText, "success", response.openUrl);
-  } catch (error) {
-    showBanner(error.message, "error");
-  } finally {
-    hideOverlay();
-    syncSaveButton();
-  }
-}
-
-function driveFailureNote(message) {
-  const msg = message || "";
-  if (/\b(401|403)\b/.test(msg)) return "pdf_access_denied";
-  if (/\b404\b/.test(msg)) return "pdf_not_found";
-  if (/confirm.*pdf|not.*pdf/i.test(msg)) return "pdf_unconfirmed";
-  return "pdf_not_saved_to_drive";
-}
-
-function syncSaveButton() {
-  const canSave = Boolean(currentCapture?.saveable && writableVaults.length && elements.vaultSelect.value);
-  elements.saveButton.textContent = "save_to_refhub";
-  elements.saveButton.disabled = !canSave;
-}
-
-function showBanner(message, variant, linkUrl = "") {
-  elements.banner.className = `banner ${variant}`;
-  if (linkUrl) {
-    elements.banner.textContent = message + " • ";
-    const a = document.createElement("a");
-    a.href = linkUrl;
-    a.textContent = "open_↗";
-    a.target = "_blank";
-    a.rel = "noreferrer";
-    elements.banner.appendChild(a);
-  } else {
-    elements.banner.textContent = message;
-  }
-}
-
-function renderQuickStatus(config) {
-  const target = config.appBaseUrl || "https://refhub.io";
-  const driveFlag = currentDriveStatus?.linked ? "drive_pdf_storage_on" : "drive_pdf_storage_off";
-  elements.quickStatus.textContent = `api_ready • ${driveFlag} • open_target ${target}`;
-}
-
-function renderSetupState(config) {
-  const target = config.appBaseUrl || "https://refhub.io";
-  elements.setupAppLink.href = `${target}/profile-edit`;
-  elements.setupAppBase.textContent = target;
-  elements.setupApiBase.textContent = config.apiBaseUrl || "not_configured";
-}
-
-async function openOptions() {
-  await browserApi.runtime.openOptionsPage();
-}
-
-function renderGoogleDriveStatus(status, errorMessage = "") {
-  const linked = Boolean(status?.linked);
-  elements.drivePill.textContent = linked ? "linked" : "inactive";
-  elements.driveCopy.textContent = linked
-    ? `pdf saves with a discovered pdf_url will be routed through RefHub into Drive folder ${status.folder_name || "refhub"}.`
-    : errorMessage || "google drive pdf storage is not linked for this RefHub account. saves will keep the source pdf_url only.";
-  renderQuickStatus(currentConfig || { appBaseUrl: "https://refhub.io" });
+function openSettings() {
+  browserApi.runtime.openOptionsPage();
 }

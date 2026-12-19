@@ -3,125 +3,70 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>refhub.io</title>
+    <title>refhub | // extension_settings</title>
+    <link rel="icon" href="icons/refhub-32.png" />
     <link rel="stylesheet" href="styles/app.css" />
+    <script src="js/theme.js"></script>
   </head>
-  <body class="options-shell">
-    <div class="options-content">
-      <header class="panel-header options-header">
-        <div class="brand-block">
-          <img src="icons/refhub-32.png" width="32" height="32" alt="refhub icon" class="brand-icon" />
-          <div>
-            <p class="eyebrow">// refhub_ext</p>
-            <h1>extension_settings</h1>
-            <p class="microcopy">dark-first capture for current tab metadata</p>
-          </div>
+  <body class="settings">
+    <header class="bar">
+      <p class="wordmark"><img src="art/mark.svg" width="34" height="34" alt="" />refhub.io</p>
+      <button id="theme-toggle" class="icon" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="sun" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /><path class="moon" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+      </button>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <h1>// extension_<span>settings</span></h1>
+          <p>Connect this browser to your vaults, then save the paper you're reading from the toolbar or with <kbd>alt</kbd> <kbd>shift</kbd> <kbd>r</kbd>.</p>
         </div>
-      </header>
-
-      <div class="options-grid">
-
-        <!-- ── left column: connection form ─────────────────────────────── -->
-        <div class="options-col">
-          <section class="card">
-            <div class="section-heading">
-              <h2>// connection</h2>
-              <span id="build-mode-pill" class="pill">required</span>
-            </div>
-            <p class="supporting-text">
-              this extension uses a refhub API key for vault listing and item creation. create the key in
-              <a id="api-key-path-link" href="https://refhub.io/profile-edit" target="_blank" rel="noreferrer"><code>/profile-edit</code></a>
-              under <code>api_keys</code>.
-            </p>
-            <div class="info-grid">
-              <article class="info-tile">
-                <span class="tile-label">required_scopes</span>
-                <span class="tile-value">vaults:read • vaults:write</span>
-              </article>
-              <article class="info-tile">
-                <span class="tile-label">optional_scope</span>
-                <span class="tile-value">vault restriction only if you want least-privilege keys</span>
-              </article>
-            </div>
-            <div class="info-grid">
-              <article id="api-url-tile" class="info-tile">
-                <span id="api-url-tile-label" class="tile-label">refhub_api_base_url</span>
-                <span id="effective-api-base-url" class="tile-value">-</span>
-              </article>
-              <article id="app-url-tile" class="info-tile">
-                <span id="app-url-tile-label" class="tile-label">refhub_app_url</span>
-                <span id="effective-app-base-url" class="tile-value">-</span>
-              </article>
-            </div>
-            <form id="settings-form" class="form-grid">
-              <p id="build-mode-copy" class="microcopy">
-                release builds keep refhub endpoints fixed. local or self-hosted targets are available through a dev override build.
-              </p>
-              <div id="advanced-endpoints" class="hidden">
-                <label class="field">
-                  <span>refhub_api_base_url</span>
-                  <input id="api-base-url" name="apiBaseUrl" type="url" placeholder="https://refhub-api.netlify.app" required />
-                  <small class="field-help">backend root only. do not include <code>/api/v1</code>.</small>
-                </label>
-                <label class="field">
-                  <span>refhub_app_url</span>
-                  <input id="app-base-url" name="appBaseUrl" type="url" placeholder="https://refhub.io" />
-                  <small class="field-help">used for open-in-app links after save.</small>
-                </label>
-              </div>
-              <label class="field">
-                <span>api_key</span>
-                <div class="password-field-wrapper">
-                  <input id="api-key" name="apiKey" type="password" placeholder="Paste refhub API key" autocomplete="off" required />
-                  <button id="toggle-api-key" class="ghost-button compact toggle-password" type="button" aria-label="Toggle API key visibility">show</button>
-                </div>
-                <small class="field-help">the key can be restricted to selected vaults. the extension only shows writable vaults.</small>
-              </label>
-              <div class="inline-actions">
-                <button id="save-button" class="primary-button" type="submit">save_settings</button>
-                <button id="clear-settings" class="ghost-button" type="button">clear</button>
-              </div>
-            </form>
-          </section>
-
-          <section id="settings-status" class="banner hidden" aria-live="polite"></section>
-        </div>
-
-        <!-- ── right column: help & info ────────────────────────────────── -->
-        <div class="options-col">
-          <section class="card">
-            <h2>// setup_flow</h2>
-            <ol class="simple-list">
-              <li>sign in to refhub web app.</li>
-              <li>open <code>/profile-edit</code> and switch to <code>api_keys</code>.</li>
-              <li>create a key with <code>vaults:read</code> and <code>vaults:write</code>.</li>
-              <li>paste the key here. release builds already point at production refhub.</li>
-            </ol>
-          </section>
-
-          <section class="card">
-            <h2>// what_is_sent_on_save</h2>
-            <ul class="simple-list">
-              <li>normalized page metadata such as title, authors, DOI, year, journal, abstract, and URL</li>
-              <li>the selected refhub vault ID</li>
-              <li>no full page HTML is sent by this prototype</li>
-            </ul>
-          </section>
-
-          <section class="card">
-            <h2>// extension_permissions</h2>
-            <ul class="simple-list">
-              <li><code>activeTab</code> so capture only runs on the page you explicitly opened from.</li>
-              <li><code>scripting</code> so the extension can read metadata from that active tab.</li>
-              <li><code>storage</code> so API key and last vault selection persist locally, with URL overrides only in dev builds.</li>
-              <li>host access is limited to the bundled refhub API origin in release builds.</li>
-            </ul>
-          </section>
-        </div>
-
+        <div class="bibbi"><img src="art/laptop.webp" width="150" height="150" alt="" /><svg viewBox="0 0 56 60" aria-hidden="true"><path d="M21 0Q24 21 42 23Q24 26 21 46Q18 26 0 23Q18 21 21 0M45 35Q46 46 56 47Q46 48 45 60Q43 48 34 47Q43 46 45 35" /></svg></div>
       </div>
-    </div>
 
+      <section class="panel">
+        <h2>// api_key</h2>
+        <p>Create a key in <a id="keys-link" href="https://refhub.io/profile-edit?tab=api-keys" target="_blank" rel="noreferrer">account settings</a> with <code>vaults:read</code> and <code>vaults:write</code>. You can limit it to the vaults you want to save to.</p>
+        <form id="form">
+          <div id="endpoints" hidden>
+            <div class="field"><label for="api-base-url">api_address</label><input id="api-base-url" type="url" placeholder="https://refhub-api.netlify.app" /></div>
+            <div class="field"><label for="app-base-url">app_address</label><input id="app-base-url" type="url" placeholder="https://refhub.io" /></div>
+          </div>
+          <div class="field">
+            <label for="api-key">api_key</label>
+            <div class="row">
+              <input id="api-key" type="password" placeholder="rhk_..." autocomplete="off" spellcheck="false" required />
+              <button id="show-key" class="button" type="button" aria-pressed="false">show</button>
+            </div>
+          </div>
+          <div class="row">
+            <button id="save" class="primary" type="submit">check and save</button>
+            <button id="clear" class="button" type="button">disconnect</button>
+          </div>
+          <p id="notice" class="notice" role="status" hidden></p>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>// what_leaves_your_browser</h2>
+        <ul>
+          <li><b>When you open the popup,</b> the page in front of you is read on your computer. If a paper is missing its authors, year or venue, its DOI is sent to refhub to look them up. The DOI is also checked against the chosen vault, to spot a copy you already have.</li>
+          <li><b>When you save,</b> the paper's details go to the vault you chose.</li>
+          <li><b>When you save the pdf,</b> your browser downloads it with your own access and puts it in your Google Drive. The file doesn't pass through refhub.</li>
+          <li><b>Never sent:</b> cookies, the rest of the page, or anything from tabs you don't open the popup on.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>// permissions</h2>
+        <dl>
+          <dt>access to websites</dt><dd>to read a paper's page, find the article behind a pdf, and download the pdf from its publisher. Used only when you open the popup.</dd>
+          <dt>active tab, scripting</dt><dd>to read the page you opened the popup on.</dd>
+          <dt>storage</dt><dd>to keep your api key and last vault on this computer.</dd>
+        </dl>
+      </section>
+      <p class="mono foot"><span id="version"></span> <a href="https://github.com/refhub-io/refhub-extensions" target="_blank" rel="noreferrer">source</a></p>
+    </main>
     <script type="module" src="js/options.js"></script>
   </body>
 </html>

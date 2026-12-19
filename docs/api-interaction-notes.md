@@ -1,5 +1,7 @@
 # RefHub Extension API Interaction Notes
 
+> written before the first release, and kept for its reasoning. the README describes what the extension does now.
+
 ## Purpose
 
 This note captures the likely integration boundary between a browser extension and existing RefHub backend capabilities. It is not a final API contract.
