@@ -11,10 +11,12 @@ const parts = (url) => {
   const match = String(url).match(PATH);
   return match ? { origin: match[1], view: (match[2] || "").toLowerCase(), doi: match[3] } : null;
 };
-const isAcm = (url) => /^https?:\/\/dl\.acm\.org\//i.test(url);
+const on = (host) => (url) => { try { return host.test(new URL(url).hostname); } catch { return false; } };
+const isAcm = on(/^dl\.acm\.org$/i);
+const isWiley = on(/(^|\.)wiley\.com$/i);
 // Asked for as a download, /doi/pdf/ is the file on every site; without it, a site with a reader opens that.
 const opensReader = (url) => hasReader(url) && !/[?&]download=true/i.test(url);
-const hasReader = (url) => isAcm(url) || /\.wiley\.com\//i.test(url);
+const hasReader = (url) => isAcm(url) || isWiley(url);
 
 export function readReaderMetadata(json) {
   const { metadata = "", abstract = "" } = json?.itemInfo || {};
@@ -36,7 +38,7 @@ export default {
     const p = parts(url);
     if (!p) return [];
     const plain = `${p.origin}/doi/pdf/${p.doi}${hasReader(url) ? "?download=true" : ""}`;
-    return isAcm(url) ? [plain] : /\.wiley\.com\//i.test(url) ? [`${p.origin}/doi/pdfdirect/${p.doi}?download=true`, plain] : [plain, `${plain}?download=true`];
+    return isAcm(url) ? [plain] : isWiley(url) ? [`${p.origin}/doi/pdfdirect/${p.doi}?download=true`, plain] : [plain, `${plain}?download=true`];
   },
   async read({ html, url, fetchJson }) {
     const p = parts(url);
@@ -44,13 +46,13 @@ export default {
     const known = { doi: firstDoi(config?.doi, p?.doi), scholarly: true };
     if (!p || !hasReader(url)) return known;
     // Wiley's article pages have full citation tags, so only its reader needs the service.
-    if (isAcm(url) || config) Object.assign(known, readReaderMetadata(await fetchJson(`${p.origin}${config?.metadataUrl || `/doi/reader/metadata/${p.doi}`}`)));
+    if (isAcm(url) || config) Object.assign(known, readReaderMetadata(await fetchJson(new URL(config?.metadataUrl || `/doi/reader/metadata/${p.doi}`, p.origin).href)));
     known.title ||= config?.title;
     known.booktitle = config?.bookTitle;
     if (known.booktitle) known.type = "inproceedings";
     const signed = config?.epubConfig?.epubUrl;
     // The reader's own link: personal and short-lived, so it's used for the download and never saved.
-    if (signed) known.pdfUrls = [new URL(signed, p.origin).href];
+    if (signed) known.privatePdfUrls = [new URL(signed, p.origin).href];
     return known;
   },
 };

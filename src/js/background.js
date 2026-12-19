@@ -4,7 +4,7 @@ import { browserApi } from "./browser-api.js";
 import { collectPage, fetchPdfInPage, fetchTextInPage } from "./capture/page.js";
 import { candidateDoi, fillFromRecord, needsRecord, NOT_READY, parseHtml, readPaper, recordMatchesPage } from "./capture/metadata.js";
 import { isPdf, readPdf } from "./capture/pdf.js";
-import { cleanUrl, isSignedUrl } from "./capture/text.js";
+import { cleanUrl, isPrivateHost, isSignedUrl, sameSite } from "./capture/text.js";
 import { publisherFor } from "./publishers/index.js";
 import { loadConfig, saveConfig } from "./storage.js";
 
@@ -121,6 +121,8 @@ const reader = (tab, url, html) => ({
   html,
   url,
   fetchJson: async (address) => {
+    // A page decides this address, so it only ever leads back to the page's own site.
+    if (new URL(address).origin !== new URL(url).origin) return null;
     const reply = await fetchPage(tab, address, /json|text/i);
     try { return reply && JSON.parse(reply.text); } catch { return null; }
   },
@@ -148,7 +150,7 @@ async function captureViewer(tab, publisher, page) {
   const viewer = readPaper(page, known);
   const landing = await captureLanding(tab, publisher, tab.url);
   if (!landing) return { pageType: "reader", ...viewer, item: { ...viewer.item, url: publisher.landing(tab.url) || viewer.item.url } };
-  return { pageType: "reader", ...landing, pdfUrls: [...viewer.pdfUrls, ...landing.pdfUrls], item: { ...viewer.item, ...landing.item } };
+  return { pageType: "reader", ...landing, pdfUrls: [...viewer.pdfUrls, ...landing.pdfUrls], privatePdfUrls: viewer.privatePdfUrls, item: { ...viewer.item, ...landing.item } };
 }
 
 async function capturePdf(tab, publisher, isCertain) {
@@ -176,8 +178,9 @@ function finish(capture, tab, publisher) {
   const { item } = capture;
   const own = publisher.pdfUrls(tab.url, item);
   const pdfUrls = [...new Set([...capture.pdfUrls, ...own].map((url) => cleanUrl(url)).filter((url) => url && !publisherFor(url).isViewer(url)))];
-  const saved = pdfUrls.find((url) => !isSignedUrl(url));
-  const result = { ...capture, tabId: tab.id, tabUrl: tab.url, hostname: new URL(tab.url).hostname.replace(/^www\./, ""), pdfUrls: pdfUrls.slice(0, 4), item: { ...item } };
+  const privatePdfUrls = capture.privatePdfUrls || [];
+  const saved = pdfUrls.find((url) => !isSignedUrl(url) && !privatePdfUrls.includes(url));
+  const result = { ...capture, tabId: tab.id, tabUrl: tab.url, hostname: new URL(tab.url).hostname.replace(/^www\./, ""), pdfUrls: pdfUrls.slice(0, 4), privatePdfUrls, item: { ...item } };
   if (saved) result.item.pdf_url = saved;
   else delete result.item.pdf_url;
   if (!result.item.title) result.blockReason ||= NOT_READY;
@@ -189,7 +192,7 @@ function finish(capture, tab, publisher) {
 
 // ── saving ──────────────────────────────────────────────────────────────────
 
-async function save({ vaultId, item, pdfUrls = [], tabId, tabUrl, savePdf }) {
+async function save({ vaultId, item, pdfUrls = [], privatePdfUrls = [], tabId, tabUrl, savePdf }) {
   if (!vaultId) throw new Error("Choose a vault first.");
   if (!item?.title) throw new Error("This page has no title to save.");
   const client = await api();
@@ -197,8 +200,8 @@ async function save({ vaultId, item, pdfUrls = [], tabId, tabUrl, savePdf }) {
   const config = await saveConfig({ lastVaultId: vaultId });
 
   let pdf = null;
-  if (savePdf && pdfUrls.length && added?.id) {
-    pdf = await storePdf(client, vaultId, added.id, { id: tabId, url: tabUrl }, pdfUrls).catch((error) => ({ stored: false, reason: error.reason || "failed", detail: error.message }));
+  if (savePdf && pdfUrls.length + privatePdfUrls.length && added?.id) {
+    pdf = await storePdf(client, vaultId, added.id, { id: tabId, url: tabUrl }, pdfUrls, privatePdfUrls).catch((error) => ({ stored: false, reason: error.reason || "failed", detail: error.message }));
   }
   return { openUrl: await vaultUrl(config, vaultId), pdf };
 }
@@ -228,26 +231,53 @@ async function fetchInTab(tab, url) {
   return { reason: reasonFor(reply) };
 }
 
-async function fetchInWorker(_tab, url) {
-  const response = await fetch(url, { credentials: "include", headers: { accept: "application/pdf,*/*;q=0.8" } });
+/**
+ * A page chooses its own PDF link, so the link is only trusted as far as the page: logins go along
+ * on the page's own site alone, and a link to this computer or its network is never followed, unless
+ * that's where the page itself is.
+ */
+async function fetchInWorker(tab, url) {
+  const own = sameSite(tab.url, url);
+  if (!own && isPrivateHost(new URL(url).hostname)) return { reason: "failed", detail: "private address" };
+  const response = await fetch(url, { credentials: own ? "include" : "omit", headers: { accept: "application/pdf,*/*;q=0.8" } });
+  if (response.url && !sameSite(tab.url, response.url) && isPrivateHost(new URL(response.url).hostname)) {
+    await response.body?.cancel();
+    return { reason: "failed", detail: "private address" };
+  }
   if (!response.ok) return { reason: reasonFor(response) };
-  if (Number(response.headers.get("content-length")) > MAX_PDF_BYTES) return { reason: "too_large" };
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  const bytes = await readUpTo(response, MAX_PDF_BYTES);
+  if (!bytes) return { reason: "too_large" };
   return isPdf(bytes) ? { bytes } : { reason: "no_access" };
+}
+
+/** The whole body, or null as soon as it passes the limit: Content-Length is only a claim. */
+async function readUpTo(response, limit) {
+  const parts = [];
+  let size = 0;
+  const reader = response.body.getReader();
+  for (let part; !(part = await reader.read()).done;) {
+    size += part.value.length;
+    if (size > limit) { await reader.cancel(); return null; }
+    parts.push(part.value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const part of parts) { bytes.set(part, offset); offset += part.length; }
+  return bytes;
 }
 
 const reasonFor = ({ status, notPdf, tooLarge }) =>
   tooLarge ? "failed" : notPdf || [401, 402, 403].includes(status) ? "no_access" : [404, 410].includes(status) ? "not_found" : "failed";
 
-async function storePdf(client, vaultId, itemId, tab, urls) {
-  const { bytes, url } = await downloadPdf(tab, urls);
+async function storePdf(client, vaultId, itemId, tab, urls, privateUrls) {
+  const { bytes, url } = await downloadPdf(tab, [...privateUrls, ...urls]);
   const session = await client.startPdf(vaultId, itemId).catch((error) => { throw pdfError(error.code === "drive_not_linked" ? "drive_not_linked" : "drive_failed", error.message); });
   // Straight from the browser to the reader's Google Drive: the file never passes through refhub.
   const upload = await fetch(session.upload_url, { method: "PUT", headers: { "Content-Type": "application/pdf" }, body: bytes });
   if (!upload.ok) throw pdfError("drive_failed", `google drive answered ${upload.status}`);
   const file = await upload.json().catch(() => ({}));
   const link = file.webViewLink || file.webContentLink || null;
-  await client.finishPdf(vaultId, itemId, { file_id: file.id, web_view_link: link, source_url: isSignedUrl(url) ? null : url })
+  await client.finishPdf(vaultId, itemId, { file_id: file.id, web_view_link: link, source_url: privateUrls.includes(url) || isSignedUrl(url) ? null : url })
     .catch((error) => { throw pdfError("not_attached", error.message); });
   return { stored: true, link };
 }

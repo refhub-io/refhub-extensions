@@ -24,3 +24,10 @@ test("the DOI link inside a compressed stream", async () => {
 test("a pdf that says nothing", async () => {
   assert.deepEqual(await readPdf(pdf("nothing here")), {});
 });
+
+test("a small file that unpacks to something huge is cut off", async () => {
+  const bomb = deflateSync(Buffer.alloc(200 * 1024 * 1024));
+  const started = Date.now();
+  assert.deepEqual(await readPdf(pdf("5 0 obj<</Filter/FlateDecode>>stream\n", bomb, "\nendstream")), {});
+  assert.ok(Date.now() - started < 2000);
+});

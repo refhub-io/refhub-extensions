@@ -140,7 +140,45 @@ export function cleanUrl(value, base) {
   }
 }
 
-/** True for links that carry a short-lived personal signature. Those work now, but must not be saved to a vault. */
+const SECRET_PARAM = /^(hmac|sig|policy|md5|hash|jwt|auth|expires?|key-pair-id|googleaccessid|session(id)?|sid|ticket)$|(^|[-_])(token|signature|credential|secret|apikey|api[-_]key)$|[a-z](Token|Signature)$/;
+
+/** True for links that carry a personal or short-lived credential. Those work now, but must not be saved to a vault. */
 export function isSignedUrl(url) {
-  return /[?&](hmac|X-Amz-Signature|X-Amz-Security-Token|token|md5|expires)=/i.test(String(url ?? ""));
+  try {
+    return [...new URL(url).searchParams.keys()].some((key) => SECRET_PARAM.test(key) || SECRET_PARAM.test(key.toLowerCase()));
+  } catch {
+    return false;
+  }
+}
+
+/** The address without its query when that carries a credential: for links that are kept, not followed. */
+export function publicUrl(url) {
+  return isSignedUrl(url) ? url.split(/[?#]/)[0] : url;
+}
+
+// ── hosts ───────────────────────────────────────────────────────────────────
+
+/** The registrable part of a host, closely enough: example.com, example.co.uk, tuwien.ac.at. */
+const siteOf = (host) => {
+  const labels = host.split(".");
+  return labels.slice(labels.length > 2 && labels.at(-1).length === 2 && labels.at(-2).length <= 3 ? -3 : -2).join(".");
+};
+
+export function sameSite(a, b) {
+  try {
+    const [left, right] = [new URL(a).hostname, new URL(b).hostname];
+    return left === right || (!isPrivateHost(left) && siteOf(left) === siteOf(right));
+  } catch {
+    return false;
+  }
+}
+
+/** This computer and its local network. A web page must not be able to point the extension there. */
+export function isPrivateHost(host) {
+  const name = host.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  return !name.includes(".") && !name.includes(":")
+    || /\.(localhost|local|internal|lan|home|corp|intranet)$/.test(name)
+    || /^(0|10|127)\.\d+\.\d+\.\d+$/.test(name) || /^192\.168\.\d+\.\d+$/.test(name) || /^169\.254\.\d+\.\d+$/.test(name)
+    || /^172\.(1[6-9]|2\d|3[01])\./.test(name) || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(name)
+    || name.includes(":") && (/^(::|fe[89ab]|f[cd])/.test(name));
 }

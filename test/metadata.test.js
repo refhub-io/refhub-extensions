@@ -45,10 +45,15 @@ test("a citation line or the title again is not an abstract", () => {
   assert.equal(read("https://x.org/1", { citation_title: "BERT", citation_author: "Jacob Devlin", description: "Jacob Devlin, Ming-Wei Chang. NAACL 2019." }).item.abstract, undefined);
 });
 
-test("signed pdf links are used for the download and never saved", () => {
-  const paper = readPaper(page("https://dl.acm.org/doi/10.1145/1.2", {}), { title: "A", doi: "10.1145/1.2", scholarly: true, pdfUrls: ["https://dl.acm.org/doi/pdfdirect/10.1145/1.2?hmac=secret"] });
-  assert.equal(paper.item.pdf_url, undefined);
-  assert.equal(paper.pdfUrls.length, 1);
+test("a publisher's personal pdf link never becomes part of the paper, whatever it looks like", () => {
+  const link = "https://dl.acm.org/doi/pdfdirect/10.1145/1.2?looks=harmless";
+  const paper = readPaper(page("https://dl.acm.org/doi/10.1145/1.2", {}), { title: "A", doi: "10.1145/1.2", scholarly: true, privatePdfUrls: [link] });
+  assert.deepEqual([paper.privatePdfUrls, paper.pdfUrls, paper.item.pdf_url], [[link], [], undefined]);
+});
+
+test("signed links found on the page are downloaded from, not saved", () => {
+  const paper = read("https://x.org/1?token=abc", { citation_title: "A", citation_pdf_url: "/a.pdf?X-Amz-Signature=s" });
+  assert.deepEqual([paper.pdfUrls.length, paper.item.pdf_url, paper.item.url], [1, undefined, "https://x.org/1"]);
 });
 
 test("a DOI record fills gaps, and the page's own words win", () => {

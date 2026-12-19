@@ -2,6 +2,10 @@
 // publishers print on page one. Enough to look the paper up; pure and unit-tested.
 import { authorList, cleanText, compact, findDoi } from "./text.js";
 
+// A few kilobytes can unpack to gigabytes: stop long before that.
+const MAX_INFLATED_STREAM = 2 * 1024 * 1024;
+const MAX_INFLATED = 16 * 1024 * 1024;
+
 const latin1 = (bytes) => new TextDecoder("latin1").decode(bytes);
 
 export function isPdf(bytes) {
@@ -38,6 +42,7 @@ function readXmp(bytes, raw) {
 /** The first compressed streams, where newer PDFs keep their link addresses. Bounded: this runs on every PDF tab. */
 async function inflateSome(bytes, raw, limit = 60) {
   const found = [];
+  let room = MAX_INFLATED;
   const pattern = /\/FlateDecode[^]{0,200}?stream\r?\n/g;
   for (let match; found.length < limit && (match = pattern.exec(raw));) {
     const start = match.index + match[0].length;
@@ -45,13 +50,15 @@ async function inflateSome(bytes, raw, limit = 60) {
     if (end < 0) break;
     pattern.lastIndex = end;
     if (end - start > 400_000) continue;
-    const text = await inflate(bytes.subarray(start, end));
+    const text = await inflate(bytes.subarray(start, end), Math.min(room, MAX_INFLATED_STREAM));
     if (text) found.push(text);
+    room -= text.length;
+    if (room <= 0) break;
   }
   return found;
 }
 
-async function inflate(bytes) {
+async function inflate(bytes, limit) {
   const stream = new DecompressionStream("deflate");
   const writer = stream.writable.getWriter();
   writer.write(bytes).catch(() => {});
@@ -59,7 +66,9 @@ async function inflate(bytes) {
   const chunks = [];
   const reader = stream.readable.getReader();
   try {
-    for (let part; !(part = await reader.read()).done;) chunks.push(latin1(part.value));
+    let size = 0;
+    for (let part; size < limit && !(part = await reader.read()).done; size += part.value.length) chunks.push(latin1(part.value.subarray(0, limit - size)));
+    if (size >= limit) await reader.cancel();
   } catch { /* trailing bytes after the stream, or not zlib: keep what came out */ }
   return chunks.join("");
 }

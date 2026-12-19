@@ -1,5 +1,5 @@
 // Turns what a page says about itself into one refhub paper. Pure: unit-tested without a browser.
-import { authorList, cleanText, cleanUrl, compact, decodeEntities, firstAuthors, firstDoi, firstText, firstYear, fold, isSignedUrl } from "./text.js";
+import { authorList, cleanText, cleanUrl, compact, decodeEntities, firstAuthors, firstDoi, firstText, firstYear, fold, isSignedUrl, publicUrl } from "./text.js";
 
 /** The same shape collectPage() returns, from a page fetched as text (the article behind a PDF). */
 export function parseHtml(html, url) {
@@ -106,7 +106,7 @@ export function readPaper(page, known = {}) {
   const title = firstText(known.title, all("citation_title", "dc.title", "dcterms.title", "eprints.title", "bepress_citation_title", "prism.title"), ld.scholarly ? ld.title : "")
     || stripSite(firstText(ld.title, all("og:title", "twitter:title"), page.title, page.heading), site);
   const authors = firstAuthors(known.authors, all("citation_author"), all("citation_authors"), all("bepress_citation_author"), all("dc.creator", "dcterms.creator", "eprints.creators_name"), ld.authors, hasCitation ? [] : all("author", "article:author"));
-  const url = cleanUrl(known.url || usableCanonical(page) || page.url, page.url);
+  const url = publicUrl(cleanUrl(known.url || usableCanonical(page) || page.url, page.url));
   const doi = firstDoi(known.doi, all("citation_doi", "prism.doi", "bepress_citation_doi", "publication_doi", "dc.identifier", "dcterms.identifier", "dc.identifier.doi", "dc.source"), ld.doi, page.url, url);
 
   const proceedings = firstText(known.booktitle, all("citation_conference_title", "citation_conference"));
@@ -163,6 +163,8 @@ export function readPaper(page, known = {}) {
   return {
     item,
     pdfUrls: [...new Set(pdf)],
+    // For the download only, whatever they look like: these never become part of the paper.
+    privatePdfUrls: (known.privatePdfUrls || []).map((link) => cleanUrl(link, page.url)).filter(Boolean),
     scholarly,
     // Without a type of its own, the DOI record decides what kind of paper it is.
     typeKnown: Boolean(type),

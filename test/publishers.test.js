@@ -77,3 +77,9 @@ test("acm and wiley: the reader's metadata service", () => {
 test("sciencedirect: authors from the page", () => {
   assert.deepEqual(readAuthors('<div id="author-group"><span class="given-name">Silvia</span> <span class="text surname">Miksch</span></div>'), ["Silvia Miksch"]);
 });
+
+test("a publisher's name in someone else's address doesn't count", async () => {
+  const asked = [];
+  await publisherFor("https://evil.example/doi/10.1111/x.wiley.com/y").read({ html: "", url: "https://evil.example/doi/10.1111/x.wiley.com/y", fetchJson: async (address) => { asked.push(address); } });
+  assert.deepEqual(asked, []);
+});

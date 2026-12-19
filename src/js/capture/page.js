@@ -58,8 +58,15 @@ export function fetchPdfInPage(url, maxBytes) {
     .then(async (response) => {
       const type = response.headers.get("content-type") || "";
       if (!response.ok) return { ok: false, status: response.status, type };
-      const blob = await response.blob();
-      if (blob.size > maxBytes) return { ok: false, status: response.status, type, tooLarge: true };
+      const parts = [];
+      const body = response.body.getReader();
+      for (let size = 0, part; !(part = await body.read()).done;) {
+        size += part.value.length;
+        // Counted as it arrives: a server's own Content-Length is only a claim.
+        if (size > maxBytes) { await body.cancel(); return { ok: false, status: response.status, type, tooLarge: true }; }
+        parts.push(part.value);
+      }
+      const blob = new Blob(parts);
       const head = new TextDecoder("latin1").decode(await blob.slice(0, 1024).arrayBuffer());
       if (!head.includes("%PDF-")) return { ok: false, status: response.status, type, notPdf: true };
       const data = await new Promise((resolve, reject) => {

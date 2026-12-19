@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { authorList, cleanText, cleanUrl, findDoi, firstAuthors, firstDoi, firstYear, isSignedUrl } from "../src/js/capture/text.js";
+import { authorList, cleanText, cleanUrl, findDoi, firstAuthors, firstDoi, firstYear, isPrivateHost, isSignedUrl, publicUrl, sameSite } from "../src/js/capture/text.js";
 
 test("text: entities, tags, double escapes and odd spaces become one plain line", () => {
   assert.equal(cleanText("R&amp;D and the Reader&#39;s&nbsp;Guide"), "R&D and the Reader's Guide");
@@ -50,5 +50,15 @@ test("addresses: tracking goes, the rest is left as it was", () => {
 test("signed links are recognised", () => {
   assert.ok(isSignedUrl("https://dl.acm.org/doi/pdfdirect/10.1145/1.2?hmac=1-x"));
   assert.ok(isSignedUrl("https://pdf.sciencedirectassets.com/a/main.pdf?X-Amz-Signature=x"));
-  assert.ok(!isSignedUrl("https://arxiv.org/pdf/1706.03762"));
+  for (const key of ["sig", "X-Goog-Signature", "X-Goog-Credential", "Key-Pair-Id", "Policy", "access_token", "authToken", "sessionid"]) assert.ok(isSignedUrl(`https://x.org/a.pdf?${key}=1`), key);
+  for (const url of ["https://arxiv.org/pdf/1706.03762", "https://openreview.net/pdf?id=abc", "https://x.org/a?download=true&isDTMRedir=true&arnumber=1&monkey=1", "not a url"]) assert.ok(!isSignedUrl(url), url);
+  assert.equal(publicUrl("https://x.org/article/1?token=secret#top"), "https://x.org/article/1");
+});
+
+test("a page can't send the extension to the local network, or along with another site's login", () => {
+  for (const host of ["localhost", "127.0.0.1", "10.0.0.8", "192.168.1.1", "172.20.0.1", "169.254.169.254", "[::1]", "[fd00::1]", "router.lan", "nas.local"]) assert.ok(isPrivateHost(host), host);
+  for (const host of ["arxiv.org", "172.15.0.1", "8.8.8.8", "www.usenix.org", "10.example.org"]) assert.ok(!isPrivateHost(host), host);
+  assert.ok(sameSite("https://www.usenix.org/a", "https://files.usenix.org/b.pdf"));
+  assert.ok(!sameSite("https://a.ac.uk/x", "https://b.ac.uk/y"));
+  assert.ok(!sameSite("https://evil.example/x", "https://mail.example.org/y"));
 });

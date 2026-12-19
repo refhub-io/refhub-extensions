@@ -118,7 +118,7 @@ async function loadDrive() {
 }
 
 function renderPdfOption() {
-  const hasPdf = Boolean(capture?.pdfUrls?.length);
+  const hasPdf = Boolean(capture?.pdfUrls?.length || capture?.privatePdfUrls?.length);
   const available = Boolean(drive?.linked && hasPdf);
   $("save-pdf").disabled = !available;
   $("save-pdf").checked = available && config?.savePdf !== false;
@@ -149,8 +149,8 @@ async function save() {
   $("save").textContent = savePdf ? "saving paper and pdf..." : "saving...";
   notice("");
   try {
-    const { item, pdfUrls, tabId, tabUrl } = capture;
-    const { openUrl, pdf } = await send("save", { vaultId, item, pdfUrls, tabId, tabUrl, savePdf });
+    const { item, pdfUrls, privatePdfUrls, tabId, tabUrl } = capture;
+    const { openUrl, pdf } = await send("save", { vaultId, item, pdfUrls, privatePdfUrls, tabId, tabUrl, savePdf });
     saved = true;
     const outcome = !pdf ? "." : pdf.stored ? ", with its pdf in your drive." : `, ${PDF_PROBLEMS[pdf.reason] || PDF_PROBLEMS.failed}`;
     notice(`Saved to ${vault?.name || "refhub"}${outcome}`, pdf && !pdf.stored ? "warn" : "success");
