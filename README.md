@@ -150,6 +150,7 @@ src/js/
     pdf.js           finds the doi inside a pdf
   publishers/        one small module per site that needs it; simple.js for one-line rules
 test/                node --test, no dependencies
+assets/              logo and store images
 ```
 
 to support a site: check that a page really needs help first (most don't), add a rule to `publishers/simple.js` or a module, and add its addresses to `test/publishers.test.js`.

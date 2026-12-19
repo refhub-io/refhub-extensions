@@ -11,7 +11,7 @@
 - **firefox data collection:** the manifest now declares `websiteContent` (the paper's details) and `authenticationInfo` (the refhub api key). it said `none` before, which wasn't accurate.
 - **chrome privacy tab:** make the same two declarations. justification for host access: papers and their pdfs are on thousands of publishers' sites; the extension reads a page only when the reader opens the popup on it.
 - **single purpose:** save the paper you're reading, and its pdf, to a refhub vault.
-- **screenshots:** replace the old ones; the interface is new.
+- **images:** replace the old icon and screenshots with the ones in [`assets/`](../assets/README.md), which also has captions.
 
 ## store text
 

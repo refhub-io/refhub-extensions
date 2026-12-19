@@ -25,6 +25,7 @@ A rebuild of capture and of the interface, for refhub 3.0.
 - `Alt+Shift+R` opens the popup; `Ctrl+S` saves.
 - Articles behind PDFs on Nature, OpenReview, ACL, PMLR, NeurIPS, CVF, PLOS, Frontiers, MDPI, PMC and Open Journal Systems, and on more Atypon sites.
 - Tests, and CI.
+- `assets/`: the logo in every size, and the store icons, screenshots and promo tiles.
 
 ### Fixed
 - ACM papers are saved with their DOI, year and proceedings, and without "View Profile" as an author (#10).
@@ -39,6 +40,7 @@ A rebuild of capture and of the interface, for refhub 3.0.
 - The store data declarations say what is sent.
 
 ### Removed
+- `docs/spec.md` and `docs/api-interaction-notes.md`, the plans for the first version.
 - `build-info.json` is no longer readable by websites, which could use it to detect the extension.
 
 ## [2.0.1] - 2026-08-22
