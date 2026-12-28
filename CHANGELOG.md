@@ -7,6 +7,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this project uses [Semantic Versioning](https://semver.org/). History prior
 to 2.0.0 was not tracked in this file.
 
+## [Unreleased]
+
+### Added
+- **Dependabot** (`.github/dependabot.yml`): npm updates once a month, minor and patch grouped into one PR, majors on their own. Security fixes open immediately once alerts are on in the repository settings.
+
 ## [3.0.0] - 2026-12-19
 
 A rebuild of capture and of the interface, for refhub 3.0.
