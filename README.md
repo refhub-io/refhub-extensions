@@ -92,6 +92,8 @@ see [`docs/RELEASE_NOTES.md`](./docs/RELEASE_NOTES.md) for detailed user-facing 
 1. in refhub, open [account settings → api_keys](https://refhub.io/profile-edit?tab=api-keys)
 2. create a key with `vaults:read` and `vaults:write`. you can limit it to some vaults
 3. paste it in the extension's settings. it's checked before it's saved
+
+the extension writes: every save adds a paper to a vault or to your inbox. so it needs `vaults:write`, and a read-only key (`vaults:read` alone) is refused when you check it, with nothing saved. a key limited to some vaults still works; with none you own or edit, papers go to your inbox. to check a key, the extension sends refhub an empty inbox capture: a read-only key is refused for its scope, a key that can write is refused because the capture is empty, so nothing is created.
 4. optional: link google drive under `storage` in account settings, to save pdfs
 
 for local or self-hosted work, a dev build also asks for the api address (no `/api/v1`) and the app address.
@@ -110,6 +112,7 @@ nothing runs until you open the popup. since 3.0.0 there is no `cookies` permiss
 
 what is sent to refhub:
 
+- when you check a key: an empty inbox capture, to learn whether the key can write (nothing is created)
 - on opening the popup: the doi and title, to look up missing details and to check the vault for a copy
 - on saving: the paper's details and the vault, or only the details for the inbox
 - for a pdf: the drive file's id, name and link. the file goes straight from your browser to google drive

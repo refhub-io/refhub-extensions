@@ -118,7 +118,7 @@ async function loadVaults(forceRefresh) {
   const remembered = config.lastVaultId === INBOX_TARGET || options.some((option) => option.value === config.lastVaultId);
   if (!remembered && options.length) $("vault").value = options[0].value;
   $("vault").disabled = false;
-  if (!options.length) notice("this key can't write to any vault, so papers go to your inbox. to save straight to a vault, use a key with vaults:write.", "warn");
+  if (!options.length) notice("this key covers no vault you can add to, so papers go to your inbox. to save straight to a vault, create one in refhub or use a key that covers one.", "warn");
   renderPdfOption();
   syncButton();
 }

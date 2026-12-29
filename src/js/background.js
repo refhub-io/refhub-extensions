@@ -63,8 +63,9 @@ async function writableVaults(forceRefresh) {
 
 /** Tries a key before it's stored, and says what it can do. */
 async function checkKey({ config }) {
-  const vaults = await createApi(config).listVaults();
-  return { vaults: vaults.length, writable: vaults.filter(isWritable).length };
+  const client = createApi(config);
+  const [vaults, canWrite] = await Promise.all([client.listVaults(), client.canWrite()]);
+  return { vaults: vaults.length, writable: vaults.filter(isWritable).length, canWrite };
 }
 
 async function vaultUrl(config, vaultId) {

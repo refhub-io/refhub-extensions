@@ -23,6 +23,7 @@ export function createApi(config) {
     if (response.ok) return data;
     const message = data?.error?.message || "";
     if (response.status === 401) throw new ApiError(401, "key_rejected", "your api key was rejected. check it in settings.");
+    if (response.status === 403 && data?.error?.code === "missing_scope") throw new ApiError(403, "missing_scope", "this key is read-only: saving needs a key with vaults:write. change it in settings.");
     if (response.status === 403) throw new ApiError(403, "key_forbidden", `this api key isn't allowed to do that. ${message}`.trim());
     if (response.status === 429) throw new ApiError(429, "rate_limited", "too many requests. wait a minute and try again.");
     throw new ApiError(response.status, data?.error?.code || "", message || `something went wrong at refhub (${response.status}). try again later.`);
@@ -34,6 +35,21 @@ export function createApi(config) {
     driveStatus: async () => (await request("GET", "/extension/google-drive-status")).data || { linked: false },
     lookupDoi: async (doi) => (await request("POST", "/semantic-scholar/doi-metadata", { doi })).data || null,
     addItem: async (vaultId, paper) => (await request("POST", item(vaultId), { items: [paper] })).data?.[0],
+    /**
+     * Whether the key may write (vaults:write). No route reports a key's scopes, so this sends an
+     * empty inbox capture: the scope is checked first (403 missing_scope for a read-only key), then
+     * the body, which is refused as empty (400), so nothing is ever made.
+     */
+    async canWrite() {
+      try {
+        await request("POST", "/inbox", {});
+        return true;
+      } catch (error) {
+        if (error.code === "missing_scope") return false;
+        if (error.status === 400) return true;
+        throw error;
+      }
+    },
     /** Puts a paper in the inbox, to be filed and tagged later. @param {object} body a POST /inbox body */
     addToInbox: async (body) => (await request("POST", "/inbox", body)).data,
     /** The copy of this paper the vault already has, by DOI, or null. */
