@@ -9,7 +9,10 @@ to 2.0.0 was not tracked in this file.
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-29
+
 ### Added
+- **Save to your inbox, file it later** (#20). `inbox (file later)` is first in the popup's list: the paper goes to your refhub inbox with what the page said about it (its DOI, title, authors and abstract), to be filed into a vault and tagged from there. The button reads `add to inbox`, the pdf option is off (an inbox paper has no vault to attach it to yet), and `open inbox` follows. The popup remembers the choice like a vault. A key that can't write to any vault can still save to the inbox. The list's label reads `// save to`.
 - **Dependabot** (`.github/dependabot.yml`): npm updates once a month, minor and patch grouped into one PR, majors on their own. Security fixes open immediately once alerts are on in the repository settings.
 
 ## [3.0.0] - 2026-12-19

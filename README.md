@@ -18,7 +18,7 @@ open it on a paper's page, in a publisher's reader, or on a pdf:
 - reads title, authors, year, venue, volume, issue, pages, doi, abstract, keywords and type
 - looks the doi up in refhub when authors, year or venue are missing
 - tells you when the chosen vault already has the paper
-- saves it to a vault you can write to
+- saves it to a vault you can write to, or to your inbox to file and tag later (`inbox (file later)`, first in the list)
 - saves its pdf to your google drive, when drive is linked in refhub. your browser downloads it, with your own access
 
 opens with `alt+shift+r`, saves with `enter` or `ctrl+s`. dark by default, with a light theme.
@@ -104,14 +104,14 @@ for local or self-hosted work, a dev build also asks for the api address (no `/a
 |---|---|
 | access to all websites | papers are on thousands of sites, and a pdf is often on a different one than its article. used to read the page, find the article behind a pdf, and download the pdf |
 | `activeTab`, `scripting` | read the page you opened the popup on |
-| `storage` | keep the api key, last vault and pdf choice on this computer |
+| `storage` | keep the api key, last vault (or inbox) and pdf choice on this computer |
 
 nothing runs until you open the popup. since 3.0.0 there is no `cookies` permission, and no cookie is ever sent to refhub.
 
 what is sent to refhub:
 
 - on opening the popup: the doi and title, to look up missing details and to check the vault for a copy
-- on saving: the paper's details and the vault
+- on saving: the paper's details and the vault, or only the details for the inbox
 - for a pdf: the drive file's id, name and link. the file goes straight from your browser to google drive
 
 ---

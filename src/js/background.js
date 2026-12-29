@@ -7,6 +7,7 @@ import { isPdf, readPdf } from "./capture/pdf.js";
 import { cleanUrl, isPrivateHost, isSignedUrl, sameHost } from "./capture/text.js";
 import { publisherFor } from "./publishers/index.js";
 import { loadConfig, saveConfig } from "./storage.js";
+import { INBOX_TARGET, inboxCapture } from "./inbox.js";
 
 const CACHE_MS = 60_000;
 const MAX_PDF_BYTES = 100 * 1024 * 1024;
@@ -196,6 +197,12 @@ async function save({ vaultId, item, pdfUrls = [], privatePdfUrls = [], tabId, t
   if (!vaultId) throw new Error("choose a vault first.");
   if (!item?.title) throw new Error("this page has no title to save.");
   const client = await api();
+  if (vaultId === INBOX_TARGET) {
+    // Filed and tagged later from the inbox, so no vault and no pdf yet.
+    await client.addToInbox(inboxCapture(item));
+    const config = await saveConfig({ lastVaultId: vaultId });
+    return { openUrl: `${config.appBaseUrl}/inbox`, pdf: null, inbox: true };
+  }
   const added = await client.addItem(vaultId, item);
   const config = await saveConfig({ lastVaultId: vaultId });
 
