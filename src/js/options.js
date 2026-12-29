@@ -32,7 +32,9 @@ $("form").addEventListener("submit", async (event) => {
   $("save").disabled = true;
   $("save").textContent = "checking...";
   try {
-    const { writable } = await sendRuntimeMessage({ type: "refhub:check-key", config });
+    const { writable, canWrite } = await sendRuntimeMessage({ type: "refhub:check-key", config });
+    // The extension only saves, so a key that can't write is no use to it: it isn't kept.
+    if (!canWrite) return notice("this key is read-only (vaults:read), so it wasn't saved. the extension saves papers: create a key with vaults:read and vaults:write.", "error");
     await saveConfig(config);
     if (writable) notice(`connected. you can save to ${writable} vault${writable === 1 ? "" : "s"}.`, "success");
     else notice("connected, but this key covers no vault you can add to. papers can still go to your inbox; create a vault in refhub, or use a key that covers one.", "warn");

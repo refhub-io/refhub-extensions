@@ -26,7 +26,7 @@
 
       <section class="panel">
         <h2>// api_key</h2>
-        <p>create a key in <a id="keys-link" href="https://refhub.io/profile-edit?tab=api-keys" target="_blank" rel="noreferrer">account settings</a> with <code>vaults:read</code> and <code>vaults:write</code>. you can limit it to the vaults you want to save to.</p>
+        <p>create a key in <a id="keys-link" href="https://refhub.io/profile-edit?tab=api-keys" target="_blank" rel="noreferrer">account settings</a> with <code>vaults:read</code> and <code>vaults:write</code>. the extension saves papers, so it needs <code>vaults:write</code>: a read-only key can't save anything and isn't accepted. you can limit the key to the vaults you want to save to.</p>
         <form id="form">
           <div id="endpoints" hidden>
             <div class="field"><label for="api-base-url">api_address</label><input id="api-base-url" type="url" placeholder="https://refhub-api.netlify.app" /></div>
@@ -51,7 +51,8 @@
         <h2>// what_leaves_your_browser</h2>
         <ul>
           <li><b>when you open the popup,</b> the page in front of you is read on your computer. if a paper is missing its authors, year or venue, its doi is sent to refhub to look them up. the doi is also checked against the chosen vault, to spot a copy you already have.</li>
-          <li><b>when you save,</b> the paper's details go to the vault you chose.</li>
+          <li><b>when you check a key,</b> refhub gets an empty inbox capture, to learn whether the key can write. nothing is created.</li>
+          <li><b>when you save,</b> the paper's details go to the vault you chose, or to your inbox.</li>
           <li><b>when you save the pdf,</b> your browser downloads it with your own access and puts it in your google drive. the file doesn't pass through refhub.</li>
           <li><b>never sent:</b> cookies, the rest of the page, or anything from tabs you don't open the popup on.</li>
         </ul>
