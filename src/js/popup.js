@@ -1,5 +1,6 @@
 import { browserApi, sendRuntimeMessage } from "./browser-api.js";
 import { saveConfig } from "./storage.js";
+import { INBOX_TARGET } from "./inbox.js";
 
 const $ = (id) => document.getElementById(id);
 const send = (type, data = {}) => sendRuntimeMessage({ type: `refhub:${type}`, ...data });
@@ -28,6 +29,10 @@ $("refresh").addEventListener("click", async () => { await loadVaults(true); awa
 $("vault").addEventListener("change", async () => {
   config = await saveConfig({ lastVaultId: $("vault").value });
   saved = false;
+  if (capture) capture.duplicate = false;
+  notice("");
+  renderPdfOption();
+  syncButton();
   await checkDuplicate();
 });
 $("save-pdf").addEventListener("change", () => saveConfig({ savePdf: $("save-pdf").checked }));
@@ -106,9 +111,15 @@ async function loadVaults(forceRefresh) {
   $("vault").disabled = true;
   ({ vaults, config } = await send("list-vaults", { forceRefresh }));
   const options = vaults.map((vault) => new Option(vault.permission === "owner" ? vault.name : `${vault.name} (shared)`, vault.id, false, vault.id === config.lastVaultId));
-  $("vault").replaceChildren(...(options.length ? options : [new Option("no_vault_to_save_to", "")]));
-  $("vault").disabled = !options.length;
-  if (!options.length) notice("this key can't write to any vault. create one with vaults:write, or add a vault in refhub.", "error");
+  // The inbox comes first: a paper can wait there to be filed and tagged later.
+  const inbox = new Option("inbox (file later)", INBOX_TARGET, false, config.lastVaultId === INBOX_TARGET);
+  $("vault").replaceChildren(inbox, ...options);
+  // The last choice if it's still there; else the first vault, as before; the inbox only without one.
+  const remembered = config.lastVaultId === INBOX_TARGET || options.some((option) => option.value === config.lastVaultId);
+  if (!remembered && options.length) $("vault").value = options[0].value;
+  $("vault").disabled = false;
+  if (!options.length) notice("this key can't write to any vault, so papers go to your inbox. to save straight to a vault, use a key with vaults:write.", "warn");
+  renderPdfOption();
   syncButton();
 }
 
@@ -119,16 +130,17 @@ async function loadDrive() {
 
 function renderPdfOption() {
   const hasPdf = Boolean(capture?.pdfUrls?.length || capture?.privatePdfUrls?.length);
-  const available = Boolean(drive?.linked && hasPdf);
+  const toInbox = $("vault").value === INBOX_TARGET;
+  const available = Boolean(drive?.linked && hasPdf && !toInbox);
   $("save-pdf").disabled = !available;
   $("save-pdf").checked = available && config?.savePdf !== false;
-  $("pdf-note").textContent = !drive ? "drive_status_unavailable" : !drive.linked ? "link drive in refhub, under storage" : !capture ? "looking_for_pdf" : !hasPdf ? "no_pdf_on_this_page" : `to your ${drive.folder_name || "refhub"} folder`;
+  $("pdf-note").textContent = toInbox ? "not for the inbox: save the pdf once it's in a vault" : !drive ? "drive_status_unavailable" : !drive.linked ? "link drive in refhub, under storage" : !capture ? "looking_for_pdf" : !hasPdf ? "no_pdf_on_this_page" : `to your ${drive.folder_name || "refhub"} folder`;
 }
 
 /** A second copy is allowed, but never by accident. */
 async function checkDuplicate() {
   const vaultId = $("vault").value;
-  if (!capture?.item.doi || !vaultId || saved) return;
+  if (!capture?.item.doi || !vaultId || vaultId === INBOX_TARGET || saved) return;
   const existing = await send("find-duplicate", { vaultId, item: { title: capture.item.title, doi: capture.item.doi } }).catch(() => null);
   if (vaultId !== $("vault").value || saved) return;
   capture.duplicate = Boolean(existing);
@@ -146,12 +158,21 @@ async function save() {
   const vault = vaults.find((entry) => entry.id === vaultId);
   const savePdf = $("save-pdf").checked && !$("save-pdf").disabled;
   $("save").disabled = true;
-  $("save").textContent = savePdf ? "saving paper and pdf..." : "saving...";
+  $("save").textContent = vaultId === INBOX_TARGET ? "adding..." : savePdf ? "saving paper and pdf..." : "saving...";
   notice("");
   try {
     const { item, pdfUrls, privatePdfUrls, tabId, tabUrl } = capture;
-    const { openUrl, pdf } = await send("save", { vaultId, item, pdfUrls, privatePdfUrls, tabId, tabUrl, savePdf });
+    const { openUrl, pdf, inbox } = await send("save", { vaultId, item, pdfUrls, privatePdfUrls, tabId, tabUrl, savePdf });
     saved = true;
+    $("open-vault").textContent = inbox ? "open inbox" : "open vault";
+    if (inbox) {
+      notice("in your inbox, to file and tag later.", "success");
+      $("open-vault").href = openUrl;
+      $("open-vault").hidden = false;
+      $("save").hidden = true;
+      $("open-vault").focus();
+      return;
+    }
     const outcome = !pdf ? "." : pdf.stored ? ", with its pdf in your drive." : `, ${PDF_PROBLEMS[pdf.reason] || PDF_PROBLEMS.failed}`;
     notice(`saved to ${vault?.name || "refhub"}${outcome}`, pdf && !pdf.stored ? "warn" : "success");
     $("open-vault").href = openUrl;
@@ -168,7 +189,7 @@ function syncButton() {
   $("save").hidden = saved;
   $("open-vault").hidden = !saved;
   $("save").disabled = !(capture?.saveable && $("vault").value && !$("vault").disabled);
-  $("save").textContent = capture?.duplicate ? "save another copy" : "save paper";
+  $("save").textContent = $("vault").value === INBOX_TARGET ? "add to inbox" : capture?.duplicate ? "save another copy" : "save paper";
 }
 
 function notice(text, kind = "", link = "") {

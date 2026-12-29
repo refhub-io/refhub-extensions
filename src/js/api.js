@@ -34,6 +34,8 @@ export function createApi(config) {
     driveStatus: async () => (await request("GET", "/extension/google-drive-status")).data || { linked: false },
     lookupDoi: async (doi) => (await request("POST", "/semantic-scholar/doi-metadata", { doi })).data || null,
     addItem: async (vaultId, paper) => (await request("POST", item(vaultId), { items: [paper] })).data?.[0],
+    /** Puts a paper in the inbox, to be filed and tagged later. @param {object} body a POST /inbox body */
+    addToInbox: async (body) => (await request("POST", "/inbox", body)).data,
     /** The copy of this paper the vault already has, by DOI, or null. */
     async findDuplicate(vaultId, paper) {
       if (!paper.doi) return null;
