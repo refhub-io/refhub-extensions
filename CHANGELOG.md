@@ -9,6 +9,11 @@ to 2.0.0 was not tracked in this file.
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-29
+
+### Fixed
+- **The popup's controls match the app:** the vault list has refhub's chevron, keeps its text clear of it and lists vaults in the theme's colours. The pdf checkbox is a rounded box that's visible in the light theme too, orchid with a clear tick when on, and lined up with its label. `// details` opens with a chevron instead of the browser's triangle.
+
 ### Added
 - **Dependabot** (`.github/dependabot.yml`): npm updates once a month, minor and patch grouped into one PR, majors on their own. Security fixes open immediately once alerts are on in the repository settings.
 
